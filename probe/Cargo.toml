@@ -1,0 +1,16 @@
+[package]
+name = "jitterprobe"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Measures Linux timer wake-up latency per CPU (cyclictest-style) and writes a jitterboard result file"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

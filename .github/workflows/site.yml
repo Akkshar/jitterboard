@@ -1,0 +1,41 @@
+name: site
+
+# Validates every result file (pull requests that add runs included) and
+# publishes site/ to GitHub Pages from main. Pull requests only run the
+# validator, which reads the JSON as data; no submitted code executes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['site/**', 'tools/**']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build-index.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'push'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,76 @@
+# jitterboard
+
+How late does Linux wake a real-time thread? A public scoreboard of
+worst-case scheduling latency on real boards and kernels, and the probe that
+measures it.
+
+- **`probe/`**: `jitterprobe`, a single static Rust binary. One pinned
+  SCHED_FIFO thread per CPU sleeps to absolute deadlines and records how
+  late each wake-up is. The method is cyclictest's (`-m -S -p99 -i200`),
+  plus a fingerprint of the board, kernel, preemption model and the boot
+  options that affect latency. Built-in `cpu` and `mixed` background loads
+  make boards comparable under stress. It writes one JSON file per run.
+- **`site/`**: a static page (no framework, no build step) that ranks runs
+  by worst case and draws every run's full latency tail on one shared log
+  axis. Anyone can drop their own result file onto the page to see where it
+  lands; the file never leaves the browser.
+- **`tools/build-index.mjs`**: validates every result in `site/data/runs/`
+  (schema, histogram totals, percentile order) and writes
+  `site/data/index.json`. Runs the probe marked invalid (VMs, no
+  SCHED_FIFO, under 60 s, interrupted) are left out.
+
+## Status
+
+| Part | State |
+|---|---|
+| Probe: measurement, loads, fingerprint, JSON | done; unit tests; static arm64 + x86-64 builds |
+| Site: ranking table, tail strips, detail histogram, drop-your-own | done |
+| Seed results from real boards | Raspberry Pi 5, 6.12.105 PREEMPT_RT / PREEMPT / PREEMPT_VOLUNTARY, idle and mixed load, probe 0.2.0 (2026-12-03) |
+
+**Open question in the seed data:** in one boot, the PREEMPT kernel stalled
+one CPU for ~7.2 ms about once a second (280 events per 5-minute run, in
+every run of that boot). A second boot of the same kernel an hour later did
+not stall at all (24.9 µs idle, 204.8 µs mixed); both boots are on the board.
+A/B runs ruled out the probe's own temperature reads and the kernel's thermal
+polling (zone off and on both clean on the second boot). Cause unknown;
+`site/data/notes.json` attaches this to the affected runs.
+
+## Build
+
+```powershell
+cd probe
+cargo test --release
+cargo build --release --target aarch64-unknown-linux-musl   # Pi, other arm64 boards
+cargo build --release --target x86_64-unknown-linux-musl    # PCs, N100 boxes
+```
+
+`.cargo/config.toml` links with the `rust-lld` that ships with rustup, so
+these build from Windows, macOS or Linux without a cross compiler
+(`rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl`).
+
+## Measure
+
+```sh
+sudo ./jitterprobe               # 5 minutes, idle
+sudo ./jitterprobe --load mixed  # under the built-in load
+./jitterprobe --help
+```
+
+Stop other work on the machine first. On a Raspberry Pi the result also
+records the firmware throttle flags before and after.
+
+## Site
+
+```powershell
+node tools/build-index.mjs   # site/data/runs/*.json -> site/data/index.json
+node tools/serve.mjs         # http://localhost:5182/
+```
+
+## What a result contains
+
+The latency histogram (1 µs bins), min/mean/percentiles/max per CPU and
+overall, run parameters, board model, CPU, core count, kernel release and
+version string, preemption model, HZ, latency-related boot options (from a
+fixed allow-list), distro, clock source, CPU governor, temperatures and
+Pi throttle flags. It does **not** include the hostname, serial numbers,
+or the full kernel command line.

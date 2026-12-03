@@ -1,0 +1,5 @@
+{
+  "_about": "Curated notes shown with a run's details. Result files are never edited; context goes here, keyed by run id (file name without .json).",
+  "jp-raspberry-pi-5-model-b-rev-1-0-6-12-105-preempt-v2-none-20261203T083125Z": "This boot stalled one CPU for ~7.2 ms about once a second (280 times in 5 minutes). A second boot of the same kernel, measured an hour later, did not stall at all (worst case 24.9 µs idle). Not caused by the probe's own sensor reads, and not by the kernel's thermal polling (both ruled out by A/B runs). Cause unknown.",
+  "jp-raspberry-pi-5-model-b-rev-1-0-6-12-105-preempt-v2-mixed-20261203T083755Z": "Same boot as the PREEMPT idle run with the 7.17 ms maximum: ~7.2 ms stalls about once a second on one CPU at a time. The second boot of this kernel reached 204.8 µs under the same load. Cause unknown."
+}

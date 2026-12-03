@@ -1,0 +1,51 @@
+name: probe
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['probe/**', '.github/workflows/probe.yml']
+  pull_request:
+    paths: ['probe/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: probe
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl
+      - run: cargo test --release
+      - run: cargo build --release --target aarch64-unknown-linux-musl
+      - run: cargo build --release --target x86_64-unknown-linux-musl
+      - name: Smoke test (no RT in CI, so --no-rt; the result is marked invalid)
+        run: ./target/x86_64-unknown-linux-musl/release/jitterprobe --no-rt --duration 2 --interval 1000 --out smoke.json && grep -q '"schema": "jitterboard/1"' smoke.json
+      - run: |
+          mkdir dist
+          cp target/aarch64-unknown-linux-musl/release/jitterprobe dist/jitterprobe-aarch64
+          cp target/x86_64-unknown-linux-musl/release/jitterprobe dist/jitterprobe-x86_64
+          (cd dist && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jitterprobe
+          path: probe/dist/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jitterprobe
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Static jitterprobe binaries for arm64 and x86-64 Linux."
+        env:
+          GH_TOKEN: ${{ github.token }}

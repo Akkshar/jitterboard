@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>jitterboard · real-time Linux latency, board by board</title>
+    <meta
+      name="description"
+      content="How late does Linux wake a real-time thread? Worst-case latency measured the cyclictest way on real boards and kernels, with every result's full tail."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,MONO@-15..0,300..900,0..1,0..1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="mark" href="./">jitterboard</a>
+      <nav>
+        <a href="#measure">Measure your board</a>
+        <a href="#method">Method</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>How late does Linux wake a real-time thread?</h1>
+        <p class="lede">
+          Each run sleeps a top-priority thread on every CPU until an exact deadline, thousands of times a second,
+          and records how late it woke up. The averages look alike. What decides whether a control loop keeps its
+          timing is the <em>worst</em> wake-up, so this board ranks by it and draws every result’s whole tail.
+        </p>
+      </section>
+
+      <section class="board" aria-labelledby="board-title">
+        <div class="board__bar">
+          <h2 id="board-title">Results</h2>
+          <div class="filters" role="group" aria-label="Filters">
+            <label>Load
+              <select id="f-load">
+                <option value="all">any</option>
+                <option value="none">idle</option>
+                <option value="cpu">cpu</option>
+                <option value="mixed">mixed</option>
+                <option value="external">external</option>
+              </select>
+            </label>
+            <label>Kernel
+              <select id="f-kernel">
+                <option value="all">any</option>
+                <option value="rt">PREEMPT_RT</option>
+                <option value="full">full preemption</option>
+                <option value="other">other</option>
+              </select>
+            </label>
+            <label>Rank by
+              <select id="f-sort">
+                <option value="max">worst case (max)</option>
+                <option value="p9999">99.99th percentile</option>
+              </select>
+            </label>
+          </div>
+          <ul class="legend" aria-label="Kernel colours">
+            <li><i class="k-rt"></i>PREEMPT_RT</li>
+            <li><i class="k-full"></i>full preemption</li>
+            <li><i class="k-other"></i>voluntary / none / unknown</li>
+          </ul>
+        </div>
+
+        <div class="table-wrap">
+          <table class="runs">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Board</th>
+                <th scope="col">Kernel</th>
+                <th scope="col">Load</th>
+                <th scope="col" class="num">p99.99</th>
+                <th scope="col" class="num">Max</th>
+                <th scope="col" class="tail-head">
+                  <span class="sr-only">Latency distribution, log scale</span>
+                  <svg id="tail-axis" aria-hidden="true"></svg>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="empty" id="empty" hidden></p>
+        </div>
+
+        <label class="drop" id="drop">
+          <input type="file" id="mine" accept=".json,application/json" multiple hidden />
+          <b>Compare your own run.</b> Drop a jitterprobe <code>.json</code> here or click to pick one.
+          It is only read by this page; nothing is uploaded.
+        </label>
+        <p class="drop__msg" id="drop-msg" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="measure" id="measure">
+        <h2>Measure your board</h2>
+        <ol>
+          <li>
+            Build <code>jitterprobe</code> (a single static binary) or take one from the releases:
+            <pre><code>cargo build --release --target aarch64-unknown-linux-musl   # or x86_64-unknown-linux-musl</code></pre>
+          </li>
+          <li>
+            Run it as root for five minutes with nothing else going on:
+            <pre><code>sudo ./jitterprobe</code></pre>
+            Add <code>--load cpu</code> or <code>--load mixed</code> for the built-in background load, which makes
+            boards comparable under stress.
+          </li>
+          <li>It writes <code>jp-&lt;board&gt;-&lt;kernel&gt;-&lt;load&gt;-&lt;time&gt;.json</code>. Drop it above to see where it lands, or open a pull request adding it to <code>site/data/runs/</code>.</li>
+        </ol>
+      </section>
+
+      <section class="method" id="method">
+        <h2>Method</h2>
+        <p>
+          The same measurement as <code>cyclictest -m -S -p99 -i200</code>: one thread per CPU, pinned, SCHED_FIFO
+          priority 99, memory locked, deep idle states held off through <code>/dev/cpu_dma_latency</code>, sleeping
+          to absolute <code>CLOCK_MONOTONIC</code> deadlines every 200&nbsp;µs. Latency is wake-up time minus
+          deadline, binned per microsecond and truncated like cyclictest’s histogram. The tail strips share one
+          logarithmic axis; bar height is the log of the count, so single rare wake-ups stay visible.
+        </p>
+        <p>
+          Runs from virtual machines, without SCHED_FIFO, shorter than a minute, or stopped early are marked
+          invalid by the probe and left off the board. Results depend on more than the board: kernel version and
+          config, boot options (listed with each run), firmware, cooling, and what else is plugged in.
+        </p>
+      </section>
+    </main>
+
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+  </body>
+</html>
