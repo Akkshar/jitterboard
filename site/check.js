@@ -42,6 +42,7 @@ export function summarise(id, r) {
     version: s.kernel?.version ?? '',
     hz: s.kernel?.hz ?? null,
     cmdline: s.kernel?.cmdline ?? {},
+    console: s.kernel?.console ?? null,
     distro: s.distro ?? null,
     clocksource: s.clocksource ?? null,
     governors: s.governors ?? [],

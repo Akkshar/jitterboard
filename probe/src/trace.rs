@@ -32,7 +32,14 @@ pub const EVENTS: &[&str] = &[
     "workqueue:workqueue_execute_end",
     "power:cpu_idle",
     "ipi:ipi_raise",
+    // Kernel log lines. On a non-RT kernel a line goes out to a serial
+    // console synchronously with interrupts off, about 87 µs per
+    // character at 115200 baud: an 80-character line is a 7 ms stall.
+    "printk:console",
 ];
+
+/// Longest kernel log line kept in a report.
+const PRINTK_MAX: usize = 160;
 
 pub struct Tracer {
     root: PathBuf,
@@ -269,8 +276,21 @@ pub fn summarise(evs: &[Ev], cpu: usize, from: u64, to: u64) -> Summary {
     // Nested handlers: (kind, name, start, key)
     let mut open: Vec<(&'static str, String, u64, String)> = Vec::new();
     let mut idle_since: Option<(String, u64)> = None;
+    // A kernel log line: the time from it to the CPU's next event is what
+    // printing it cost (the console write logs nothing while it runs).
+    let mut printing: Option<(String, u64)> = None;
     for e in &evs {
+        if let Some((t, s)) = printing.take() {
+            add("printk", t, s, e.ts_ns);
+        }
         match e.name.as_str() {
+            "console" => {
+                let mut t: String = e.detail.trim().chars().take(PRINTK_MAX).collect();
+                if e.detail.trim().chars().count() > PRINTK_MAX {
+                    t.push('…');
+                }
+                printing = Some((t, e.ts_ns));
+            }
             "sched_switch" => {
                 if let Some((t, s)) = cur.take() {
                     add("task", t, s, e.ts_ns);
@@ -286,7 +306,12 @@ pub fn summarise(evs: &[Ev], cpu: usize, from: u64, to: u64) -> Summary {
                 open.push(("irq", format!("irq {irq} {n}"), e.ts_ns, format!("irq{irq}")));
             }
             "softirq_entry" => {
-                let a = e.detail.split('[').nth(1).map(|s| s.trim_end_matches(']').to_string());
+                // "vec=7 [action=SCHED]" -> "SCHED"
+                let a = e
+                    .detail
+                    .split('[')
+                    .nth(1)
+                    .map(|s| s.trim_end_matches(']').trim_start_matches("action=").to_string());
                 let v = field(&e.detail, "vec").unwrap_or("?");
                 open.push(("softirq", a.unwrap_or_else(|| format!("vec {v}")), e.ts_ns, format!("soft{v}")));
             }
@@ -333,6 +358,9 @@ pub fn summarise(evs: &[Ev], cpu: usize, from: u64, to: u64) -> Summary {
     }
     if let Some((s, t0)) = idle_since {
         add("idle", format!("idle state {s} (no exit seen)"), t0, to);
+    }
+    if let Some((t, s)) = printing {
+        add("printk", t, s, to);
     }
     acts.sort_by(|a, b| b.overlap_ns.cmp(&a.overlap_ns));
 
@@ -458,6 +486,29 @@ mod tests {
         assert_eq!(s.silent_ns, 7_080_000); // 100.001020 -> 100.008100
         assert!(s.before_silence.unwrap().contains("workqueue_execute_start"));
         assert!(s.after_silence.unwrap().contains("irq_handler_entry"));
+    }
+
+    // A kernel log line printed to a 115200-baud serial console by a task
+    // on CPU 1: nothing at all is logged until the UART has sent it.
+    const P: &str = "\
+          <idle>-0       [001] d..2.  200.000000: sched_switch: prev_comm=swapper/1 prev_pid=0 prev_prio=120 prev_state=R ==> next_comm=wpa_supplicant next_pid=387 next_prio=120
+  wpa_supplicant-387     [001] d..1.  200.000500: console: brcmfmac: brcmf_set_channel: set chanspec 0xd022 fail, reason -52
+  wpa_supplicant-387     [001] d.h1.  200.007620: irq_handler_entry: irq=11 name=arch_timer
+  wpa_supplicant-387     [001] d.h1.  200.007630: irq_handler_exit: irq=11 ret=handled
+  wpa_supplicant-387     [001] d..2.  200.007640: sched_switch: prev_comm=wpa_supplicant prev_pid=387 prev_prio=120 prev_state=R+ ==> next_comm=jp-cpu1 next_pid=901 next_prio=0
+";
+
+    #[test]
+    fn names_the_kernel_log_line_behind_a_stall() {
+        let evs: Vec<Ev> = P.lines().filter_map(parse_line).collect();
+        assert_eq!(evs[1].name, "console");
+        // Thread due at 200.000600, woke at 200.007650.
+        let s = summarise(&evs, 1, 200_000_600_000, 200_007_650_000);
+        let p = s.activities.iter().find(|a| a.kind == "printk").unwrap();
+        assert!(p.name.starts_with("brcmfmac: brcmf_set_channel"));
+        assert_eq!(p.overlap_ns, 7_020_000); // 200.000600 -> 200.007620
+        assert_eq!(s.silent_ns, 7_020_000);
+        assert!(s.before_silence.unwrap().contains("console: brcmfmac"));
     }
 
     #[test]

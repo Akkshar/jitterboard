@@ -27,14 +27,17 @@ measures it.
 | Site: ranking table, tail strips, detail histogram, drop-your-own | done |
 | Seed results from real boards | Raspberry Pi 5, 6.12.105 PREEMPT_RT / PREEMPT / PREEMPT_VOLUNTARY, idle and mixed load, probe 0.2.0 (2026-12-03) |
 
-**Open question in the seed data:** in one boot, the PREEMPT kernel stalled
-one CPU for ~7.2 ms about once a second (280 events per 5-minute run, in
-every run of that boot). It was 1 of 8 boots of that kernel; the other 7
-never stalled (`archive/preempt-reboot-study/`). A/B runs ruled out the
-probe's own temperature reads and the kernel's thermal polling. Cause
-unknown; `site/data/notes.json` attaches this to the affected runs.
-Write-up: [A 7-millisecond stall that only one boot in eight
-had](docs/one-boot-in-eight.md).
+**Solved: the 7-millisecond stall.** In one boot, the PREEMPT kernel stalled
+one CPU for ~7.2 ms about 55 times a minute; 37 other boots never did. The
+Pi's Wi-Fi had lost its access point, and while it searched, the brcmfmac
+driver logged 10 error lines per scan. The kernel console is the Pi's
+115200-baud debug UART, and on a non-RT kernel each line goes out there
+with interrupts off: 82 characters × 86.8 µs = 7.1 ms. A line-length sweep
+reproduces it to within 1% (87.4 µs per character, R² = 1.00000), the real
+Wi-Fi trigger reproduces it on demand, and it vanishes with PREEMPT_RT or
+with error lines kept off the console.
+Write-ups: [part 1, the hunt](docs/one-boot-in-eight.md) and
+[part 2, the cause](docs/serial-console-stall.md).
 
 **Live:** https://akkshar.github.io/jitterboard/
 
@@ -85,7 +88,9 @@ ring buffers:
 - CPU idle states
 - IPIs
 
-It sets the trace clock to `mono`, the clock the probe measures with.
+It also traces kernel log lines (`printk:console`), because on a non-RT
+kernel printing one to a serial console is itself a stall. It sets the
+trace clock to `mono`, the clock the probe measures with.
 The first measuring thread to wake more than US microseconds late writes a
 marker and freezes tracing with one write to an already-open `tracing_on`,
 so the buffers hold exactly what led up to the stall.
@@ -93,8 +98,9 @@ so the buffers hold exactly what led up to the stall.
 After the run, the stalled CPU's events are parsed into a report inside the
 result file (`stall_trace`):
 
-- **What ran:** every task, interrupt, softirq, timer, work item and idle
-  state that overlapped the stall, with its time and share.
+- **What ran:** every task, interrupt, softirq, timer, work item, idle
+  state and kernel log line that overlapped the stall, with its time and
+  share.
 - **The longest silence:** the longest stretch in which that CPU logged no
   event at all. A long silence points at code running with interrupts off,
   or at the CPU being away in firmware.
@@ -119,6 +125,7 @@ node tools/serve.mjs         # http://localhost:5182/
 The latency histogram (1 µs bins), min/mean/percentiles/max per CPU and
 overall, run parameters, board model, CPU, core count, kernel release and
 version string, preemption model, HZ, latency-related boot options (from a
-fixed allow-list), distro, clock source, CPU governor, temperatures and
-Pi throttle flags. It does **not** include the hostname, serial numbers,
+fixed allow-list), where kernel log lines go (`console=` options, enabled
+consoles, console log level), distro, clock source, CPU governor,
+temperatures and Pi throttle flags. It does **not** include the hostname, serial numbers,
 or the full kernel command line.

@@ -2,6 +2,13 @@
 
 *2026-12-03 · [jitterboard](https://akkshar.github.io/jitterboard/)*
 
+> **Solved, later the same day.** The Pi's Wi-Fi had lost its access point on
+> that boot, and the driver's error lines were going out on a 115200-baud
+> serial console with interrupts off, 7.1 ms per line. Part 2:
+> [The 7-millisecond stall was a Wi-Fi driver talking to a serial
+> console](serial-console-stall.md). This page is the hunt as it stood
+> before that.
+
 jitterboard ranks Linux boards and kernels by how late they wake a real-time
 thread. Its probe, jitterprobe, does what cyclictest does: one thread per
 CPU, pinned, at SCHED_FIFO priority 99, sleeping to an absolute deadline

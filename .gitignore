@@ -2,3 +2,7 @@ probe/target/
 site/data/index.json
 site/data/runs/dev-*.json
 node_modules/
+
+# Raw dmesg / interrupt counts from the Pi carry hardware identifiers; kept locally only
+archive/**/raw/
+archive/**/*.trace.txt

@@ -224,6 +224,22 @@ function histogram(run) {
   return svg;
 }
 
+// Probe 0.3.0+ records where kernel log lines go. On a kernel that is not
+// PREEMPT_RT, a line sent to a serial console holds a CPU with interrupts off
+// until the UART has sent it: ~87 µs per character at 115200 baud.
+function consoleText(run) {
+  const c = run.console;
+  const boot = c.boot?.length ? c.boot.join(', ') : 'none set at boot';
+  const lvl = c.loglevel != null ? ` · log level ${c.loglevel}` : '';
+  // Serial ports have letters in the name (ttyS0, ttyAMA10); tty1 is a VT.
+  const serial = (c.boot ?? []).map((b) => /^tty[A-Za-z]+\d*,(\d+)/.exec(b)).find(Boolean);
+  const warn =
+    serial && !/RT/.test(run.preempt) && (c.loglevel ?? 0) > 3
+      ? ` — error lines go out on a ${serial[1]}-baud serial console with interrupts off (about ${Math.round(1e7 / serial[1])} µs per character on this kernel)`
+      : '';
+  return boot + lvl + warn;
+}
+
 function facts(run) {
   const wrap = document.createElement('div');
   wrap.className = 'facts';
@@ -254,6 +270,7 @@ function facts(run) {
     const limit = c.pi_temp_limit_c != null ? ` · soft limit ${c.pi_temp_limit_c} °C${c.pi_temp_limit_c !== 85 ? ' (default 85)' : ''}` : '';
     rows.push(['Pi firmware', `throttle flags ${c.pi_throttled_start} → ${c.pi_throttled_end}${limit}`]);
   }
+  if (run.console) rows.push(['Kernel console', consoleText(run)]);
   if (run.clocksource) rows.push(['Clock source', run.clocksource]);
   if (run.governors?.length) rows.push(['CPU governor', run.governors.join(', ')]);
   if (r.label) rows.push(['Label', r.label]);
@@ -300,6 +317,10 @@ function stallTrace(st) {
   p.className = 'note';
   const silent = `${fmtUs(st.silent_us)} (${Math.round(st.silent_share * 100)} % of the stall)`;
   p.textContent = `${st.events_in_stall} kernel events on that CPU during the stall. Longest stretch with no event at all: ${silent}. A long silence means the CPU was doing something that emits no trace events: interrupts disabled, or time spent in firmware.`;
+  const pk = (st.activities ?? []).find((a) => a.kind === 'printk');
+  if (pk && pk.share > 0.5) {
+    p.textContent += ` Here ${Math.round(pk.share * 100)} % of it went on printing one kernel log line to the console. On a kernel without PREEMPT_RT a serial console prints with interrupts off, about 87 µs per character at 115200 baud.`;
+  }
   const t = document.createElement('table');
   t.className = 'percpu mono';
   t.innerHTML = '<thead><tr><th>What ran during the stall</th><th>kind</th><th>time</th><th>share</th></tr></thead>';

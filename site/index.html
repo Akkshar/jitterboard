@@ -147,6 +147,18 @@ sudo ./jitterprobe-aarch64 --load mixed</code></pre>
           config, boot options (listed with each run), firmware, cooling, and what else is plugged in.
         </p>
       </section>
+
+      <section class="method" id="notes">
+        <h2>Field notes</h2>
+        <p>
+          <a href="https://github.com/Akkshar/jitterboard/blob/main/docs/serial-console-stall.md">The 7-millisecond
+          stall was a Wi-Fi driver talking to a serial console</a>. One boot of the full-PREEMPT kernel on the Pi
+          stalled a CPU for 7.2&nbsp;ms about once a second; 37 other boots never did. The cause was a dropped Wi-Fi
+          hotspot, a driver logging errors, and a 115200-baud console printing each 82-character line with
+          interrupts off. Reproduced to the microsecond.
+          (<a href="https://github.com/Akkshar/jitterboard/blob/main/docs/one-boot-in-eight.md">Part 1: the hunt</a>.)
+        </p>
+      </section>
     </main>
 
     <div class="tip" id="tip" role="tooltip" hidden></div>

@@ -33,8 +33,7 @@ usage: sudo jitterprobe [options]
                    (diagnostic: tracing adds a little latency of its own)
   --trace-kb KB    ftrace buffer per CPU for --trace-stall (default 4096)
   --poll-temp      read the temperature every second while measuring (off by
-                   default: on some non-RT kernels the sensor read itself
-                   stalls a CPU for milliseconds)
+                   default, so the probe does nothing but measure)
   --no-rt          run without SCHED_FIFO (for testing only; not a valid result)
   -h, --help       this text
   -V, --version    version

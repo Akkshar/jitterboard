@@ -168,6 +168,32 @@ fn cmdline() -> J {
     J::Obj(fields)
 }
 
+/// Where kernel log lines go, and which of them get there. On a non-RT
+/// kernel each line printed to a serial console holds one CPU with
+/// interrupts off until the UART has sent it (87 µs per character at
+/// 115200 baud), so a chatty driver plus a serial console is a stall.
+fn console() -> J {
+    let boot: Vec<String> = read("/proc/cmdline")
+        .unwrap_or_default()
+        .split_whitespace()
+        .filter_map(|t| t.strip_prefix("console=").map(str::to_string))
+        .collect();
+    // /proc/consoles: "ttyAMA10             -W- (E   p a)  204:74"
+    let active: Vec<String> = read("/proc/consoles")
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| l.split('(').nth(1).is_some_and(|f| f.contains('E')))
+        .filter_map(|l| l.split_whitespace().next().map(str::to_string))
+        .collect();
+    let level = read("/proc/sys/kernel/printk")
+        .and_then(|v| v.split_whitespace().next().and_then(|n| n.parse::<i64>().ok()));
+    J::Obj(vec![
+        ("boot", J::Arr(boot.into_iter().map(J::str).collect())),
+        ("enabled", J::Arr(active.into_iter().map(J::str).collect())),
+        ("loglevel", level.map_or(J::Null, J::Int)),
+    ])
+}
+
 fn kernel_config(release: &str) -> (Option<f64>, Option<bool>) {
     let Some(cfg) = read(&format!("/boot/config-{release}")) else { return (None, None) };
     let get = |k: &str| cfg.lines().find_map(|l| l.strip_prefix(k).map(str::to_string));
@@ -293,6 +319,7 @@ pub fn describe() -> (J, Kernel) {
                 ("hz", J::opt_num(hz)),
                 ("nohz_full_config", nohz_full.map_or(J::Null, J::Bool)),
                 ("cmdline", cmdline()),
+                ("console", console()),
             ]),
         ),
         ("distro", J::opt_str(os_release())),

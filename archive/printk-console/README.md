@@ -1,0 +1,21 @@
+# printk to a serial console
+
+Data for [docs/serial-console-stall.md](../../docs/serial-console-stall.md).
+Raspberry Pi 5, 6.12.105 (three preemption models), `console=ttyAMA10,115200`,
+`kernel.printk = 4 4 1 7`, jitterprobe 0.3.0 with `--hist-max 20000`.
+
+- `<kernel>-base.json`: one minute, nothing written.
+- `<kernel>-lenN.json`: one minute; from t = 5 s, one `KERN_ERR` line of N
+  characters written to `/dev/kmsg` each second (50 lines).
+- `preempt-len65-lvl3.json`: as `len65`, with the console log level at 3
+  (`dmesg -n 3`) so the lines reach the kernel log but not the console.
+- `wifi/<kernel>-wifi.json`: the real trigger. After `iw reg set 00; iw reg set IN`
+  re-enabled ten channels the Wi-Fi firmware refuses, wpa_supplicant's scans
+  made brcmfmac log 10 `brcmf_set_channel … fail` errors every 10.8 s.
+- `wifi/preempt-wifi-lvl3.json`: the same, console log level 3.
+- `wifi/preempt-wifi-trace.json`: the same, with `--trace-stall 3000`; its
+  `stall_trace` names the log line behind the stall.
+
+`node analyse.mjs` prints the summary table and the line-length fit;
+`node analyse.mjs wifi` the Wi-Fi runs. The run label in each file says what
+was written.
