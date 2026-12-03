@@ -67,8 +67,9 @@ system, run by the same probe.
 
 - **A run is a sample of a boot, not of a kernel.** Latency papers and
   forum posts usually report one boot per configuration. Here that boot
-  would have made full PREEMPT look 500 times worse than PREEMPT_RT,
-  when on most boots it is about twice as bad.
+  would have made full PREEMPT look nearly 600 times worse than PREEMPT_RT
+  when idle (7,168 µs against 12.3 µs). On the other seven boots its idle
+  worst case was 10 to 32 µs, within about 3 times PREEMPT_RT's.
 - **The board keeps both boots.** jitterboard ranks runs, not kernels, so the
   bad boot and the good boot sit side by side, and the bad one carries a
   note saying what was ruled out.
