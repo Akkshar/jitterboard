@@ -16,6 +16,13 @@ Raspberry Pi 5, 6.12.105 (three preemption models), `console=ttyAMA10,115200`,
 - `wifi/preempt-wifi-trace.json`: the same, with `--trace-stall 3000`; its
   `stall_trace` names the log line behind the stall.
 
+- `workaround/preempt-disconnect-stock.json`: the natural trigger, no `iw`
+  tricks. `wpa_cli disconnect` (the kernel then resets the regulatory
+  domain), a scan every 10.8 s for 60 s, stock driver: 60 error lines.
+- `workaround/preempt-disconnect-no-dump-obss.json`: the same after
+  reloading brcmfmac with `feature_disable=0x200000` (DUMP_OBSS only, the
+  survey dump): 0 error lines.
+
 `node analyse.mjs` prints the summary table and the line-length fit;
 `node analyse.mjs wifi` the Wi-Fi runs. The run label in each file says what
 was written.

@@ -25,7 +25,7 @@ measures it.
 |---|---|
 | Probe: measurement, loads, fingerprint, JSON | done; unit tests; static arm64 + x86-64 builds |
 | Site: ranking table, tail strips, detail histogram, drop-your-own | done |
-| Seed results from real boards | Raspberry Pi 5, 6.12.105 PREEMPT_RT / PREEMPT / PREEMPT_VOLUNTARY, idle and mixed load, probe 0.2.0 (2026-12-03) |
+| Seed results from real boards | Raspberry Pi 5, 6.12.105 PREEMPT_RT / PREEMPT / PREEMPT_VOLUNTARY, idle and mixed load, probe 0.3.0 (2026-12-03 evening); the stalled PREEMPT boot's pair (probe 0.2.0) stays on the board with notes; earlier runs in `archive/` |
 
 **Solved: the 7-millisecond stall.** In one boot, the PREEMPT kernel stalled
 one CPU for ~7.2 ms about 55 times a minute; 37 other boots never did. The
@@ -42,6 +42,8 @@ Write-ups: [part 1, the hunt](docs/one-boot-in-eight.md) and
 ![jitterprobe's stall catcher on the board's page: the stall was one kernel log line on the serial console](docs/img/stall-report.png)
 
 **Live:** https://akkshar.github.io/jitterboard/
+
+![The board: Raspberry Pi 5 runs ranked by worst case, each with its latency tail on a shared log axis](docs/img/board.png)
 
 ## Build
 

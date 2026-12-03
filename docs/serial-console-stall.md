@@ -159,6 +159,11 @@ Two-minute runs on the PREEMPT kernel while that happened:
 The worst case is the bad boot's, to 3 µs: 7,170 against 7,168. The
 same 110 lines with the console quiet cost nothing.
 
+The natural trigger works without `iw` as well. On a fresh PREEMPT boot,
+with the Wi-Fi connected, I disconnected it with `wpa_cli disconnect` and
+asked for a scan every 10.8 s for a minute. The result: 60 error lines, 60
+stalls, worst 7,168.18 µs, the bad boot's 7,168 to within a microsecond.
+
 ## 5b. Every kernel without PREEMPT_RT
 
 The same two tests on all three kernels, same board, same boot options
@@ -216,6 +221,12 @@ don't know why yet. The traced real line matches 115200 baud exactly.)
   section to every result: the `console=` boot options, the enabled
   consoles, and the console log level. The site shows it, and on a non-RT
   kernel with a serial console it says how much each character costs.
+- **The probe counts log lines and warns.** jitterprobe 0.3.1 counts the
+  kernel log lines written during each run, and how many reached the
+  console. It names the most frequent one on the terminal and warns before
+  the run when a serial console can stall the kernel. A five-minute run on
+  the bad boot would have reported about 278 lines sent to `ttyAMA10` next
+  to its 7 ms worst case.
 - **The stall catcher reads log lines.** It now traces `printk:console`, so
   a stall like this one is reported as "printk: brcmfmac: …, 7.1 ms"
   rather than as an unexplained silence.
@@ -225,6 +236,13 @@ don't know why yet. The traced real line matches 115200 baud exactly.)
   `quiet` is not enough, since it still prints errors), or drop the serial
   console when you don't need it. A faster baud rate shrinks the stall in
   proportion but doesn't remove it.
+- **Or stop the driver from asking.** `brcmfmac.feature_disable=0x200000`
+  turns off only the survey dump (feature bit 21, DUMP_OBSS, on 6.12
+  kernels), the code path that asks for the refused channels. I reloaded
+  the driver with it and repeated the disconnect and six scans: no error
+  lines, no stalls, worst wake-up 22.4 µs. With the option set, the Wi-Fi
+  associated with the access point as usual. Raspberry Pi OS's `0x282000` also turns this bit off, along
+  with the firmware supplicant and SAE.
 - **A run is a sample of a boot, and a boot is a sample of its
   surroundings.** Nothing about the kernel changed between the bad boot and
   the 37 good ones. A phone's hotspot turned off.
