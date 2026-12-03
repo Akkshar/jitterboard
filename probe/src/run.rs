@@ -4,10 +4,11 @@ use crate::hist::Hist;
 use crate::json::J;
 use crate::load::{self, Load};
 use crate::measure::{self, Params, Shared};
+use crate::trace::{self, Tracer};
 use crate::sysinfo;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Barrier};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const USAGE: &str = "\
@@ -26,6 +27,11 @@ usage: sudo jitterprobe [options]
   --hist-max US    histogram range in microseconds (default 2000)
   --out FILE       result path (default: jp-<board>-<kernel>-<load>-<time>.json)
   --load-dir DIR   where --load mixed writes its scratch file (default /var/tmp)
+  --trace-stall US stall catcher: trace scheduler, interrupt, timer, workqueue
+                   and idle events in ftrace, freeze the trace on the first
+                   wake-up later than US, and report what the CPU was doing
+                   (diagnostic: tracing adds a little latency of its own)
+  --trace-kb KB    ftrace buffer per CPU for --trace-stall (default 4096)
   --poll-temp      read the temperature every second while measuring (off by
                    default: on some non-RT kernels the sensor read itself
                    stalls a CPU for milliseconds)
@@ -56,6 +62,8 @@ struct Opts {
     load_dir: String,
     rt: bool,
     poll_temp: bool,
+    trace_stall_us: Option<u64>,
+    trace_kb: u32,
 }
 
 fn parse() -> Result<Opts, String> {
@@ -72,6 +80,8 @@ fn parse() -> Result<Opts, String> {
         load_dir: "/var/tmp".into(),
         rt: true,
         poll_temp: false,
+        trace_stall_us: None,
+        trace_kb: 4096,
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -101,6 +111,10 @@ fn parse() -> Result<Opts, String> {
             "--load-dir" => o.load_dir = val(&a)?,
             "--no-rt" => o.rt = false,
             "--poll-temp" => o.poll_temp = true,
+            "--trace-stall" => {
+                o.trace_stall_us = Some(val(&a)?.parse().map_err(|_| "--trace-stall takes microseconds")?)
+            }
+            "--trace-kb" => o.trace_kb = val(&a)?.parse().map_err(|_| "--trace-kb takes kilobytes")?,
             other => return Err(format!("unknown option '{other}' (try --help)")),
         }
     }
@@ -224,11 +238,18 @@ pub fn run() -> Result<(), String> {
         hist_us: o.hist_max,
         fifo: o.rt,
     });
+    let tracer = match o.trace_stall_us {
+        Some(_) => Some(Arc::new(Tracer::start(o.trace_kb)?)),
+        None => None,
+    };
     let shared = Arc::new(Shared {
         stop: AtomicBool::new(false),
         setup_failed: AtomicBool::new(false),
         max_ns: AtomicU64::new(0),
         start: Barrier::new(cpus.len() + 1),
+        tracer: tracer.clone(),
+        stall_ns: o.trace_stall_us.map_or(u64::MAX, |us| us * 1000),
+        stall: Mutex::new(None),
     });
     let mut threads = Vec::new();
     for &cpu in &cpus {
@@ -324,6 +345,33 @@ pub fn run() -> Result<(), String> {
     if !mlocked {
         problems.push("mlockall failed");
     }
+    if tracer.is_some() {
+        problems.push("kernel tracing on (diagnostic run)");
+    }
+
+    let path = o.out.clone().unwrap_or_else(|| {
+        let board = std::fs::read_to_string("/proc/device-tree/model")
+            .ok()
+            .or_else(|| std::fs::read_to_string("/sys/class/dmi/id/product_name").ok())
+            .unwrap_or_else(|| "linux".into());
+        format!(
+            "jp-{}-{}-{}-{}.json",
+            slug(&board),
+            slug(&kernel.release),
+            o.load.name(),
+            utc(started).replace([':', '-'], "")
+        )
+    });
+
+    // Stall catcher: read the frozen trace, then hand ftrace back.
+    let stall = shared.stall.lock().unwrap().clone();
+    let stall_json = match (&tracer, &stall, o.trace_stall_us) {
+        (Some(tr), Some(st), Some(th)) => trace::report(tr, st, th, &format!("{path}.trace.txt")),
+        (Some(_), None, Some(th)) => J::Obj(vec![("threshold_us", J::Int(th as i64)), ("caught", J::Bool(false))]),
+        _ => J::Null,
+    };
+    drop(shared);
+    drop(tracer); // restores the previous ftrace settings
 
     let result = J::Obj(vec![
         ("schema", J::str("jitterboard/1")),
@@ -374,21 +422,9 @@ pub fn run() -> Result<(), String> {
                     .collect(),
             ),
         ),
+        ("stall_trace", stall_json),
     ]);
 
-    let path =o.out.clone().unwrap_or_else(|| {
-        let board = std::fs::read_to_string("/proc/device-tree/model")
-            .ok()
-            .or_else(|| std::fs::read_to_string("/sys/class/dmi/id/product_name").ok())
-            .unwrap_or_else(|| "linux".into());
-        format!(
-            "jp-{}-{}-{}-{}.json",
-            slug(&board),
-            slug(&kernel.release),
-            o.load.name(),
-            utc(started).replace([':', '-'], "")
-        )
-    });
     std::fs::write(&path, result.render()).map_err(|e| format!("cannot write {path}: {e}"))?;
 
     println!("\n  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)");
@@ -406,6 +442,15 @@ pub fn run() -> Result<(), String> {
         );
     }
     println!("\n  {} on {}  ->  {path}", kernel.preempt, kernel.release);
+    match (&stall, o.trace_stall_us) {
+        (Some(st), _) => println!(
+            "  stall caught on CPU {}: {:.1} us late; trace summary in the result, raw trace in {path}.trace.txt",
+            st.cpu,
+            (st.wake_ns - st.deadline_ns) as f64 / 1000.0
+        ),
+        (None, Some(th)) => println!("  no wake-up was later than {th} us; nothing to trace"),
+        _ => {}
+    }
     if !problems.is_empty() {
         println!("  not valid for the scoreboard: {}", problems.join(", "));
     }

@@ -13,6 +13,8 @@ mod measure;
 mod run;
 #[cfg(target_os = "linux")]
 mod sysinfo;
+#[cfg(target_os = "linux")]
+mod trace;
 
 #[cfg(target_os = "linux")]
 fn main() {

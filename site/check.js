@@ -63,5 +63,6 @@ export function summarise(id, r) {
     },
     hist: a.hist,
     per_cpu: r.per_cpu.map((c) => ({ cpu: c.cpu, samples: c.samples, p99: c.p99_us, p9999: c.p9999_us, max: c.max_us })),
+    stall_trace: r.stall_trace ?? null,
   };
 }

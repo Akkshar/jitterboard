@@ -68,6 +68,45 @@ or open a pull request adding the file to `site/data/runs/`; CI validates it.
 Stop other work on the machine first. On a Raspberry Pi the result also
 records the firmware throttle flags before and after.
 
+## Stall catcher
+
+```sh
+sudo ./jitterprobe --duration 90 --trace-stall 1000
+```
+
+`--trace-stall US` turns jitterprobe into a diagnostic tool. Before
+measuring, it enables a set of kernel trace events in ftrace's per-CPU
+ring buffers:
+
+- scheduler switches, wake-ups and migrations
+- hard and soft interrupts
+- high-resolution timer expiries
+- workqueue items
+- CPU idle states
+- IPIs
+
+It sets the trace clock to `mono`, the clock the probe measures with.
+The first measuring thread to wake more than US microseconds late writes a
+marker and freezes tracing with one write to an already-open `tracing_on`,
+so the buffers hold exactly what led up to the stall.
+
+After the run, the stalled CPU's events are parsed into a report inside the
+result file (`stall_trace`):
+
+- **What ran:** every task, interrupt, softirq, timer, work item and idle
+  state that overlapped the stall, with its time and share.
+- **The longest silence:** the longest stretch in which that CPU logged no
+  event at all. A long silence points at code running with interrupts off,
+  or at the CPU being away in firmware.
+- **Context:** the events just before and just after the silence.
+
+The raw trace of that CPU is saved next to the result as
+`<result>.trace.txt`, and the original ftrace settings are restored
+afterwards. It needs only `CONFIG_TRACING`: no osnoise, timerlat or
+irqsoff tracer. Tracing adds a little latency itself, so traced runs are
+marked diagnostic and stay off the board. Drop one onto the page to see
+its report.
+
 ## Site
 
 ```powershell

@@ -3,8 +3,9 @@
 //! wake-up was. Same method as cyclictest `-m -S -p<prio> -i<interval>`.
 
 use crate::hist::Hist;
-use std::sync::Barrier;
+use crate::trace::{Stall, Tracer};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Barrier, Mutex};
 
 pub struct Params {
     pub interval_ns: u64,
@@ -19,6 +20,11 @@ pub struct Shared {
     pub setup_failed: AtomicBool,
     pub max_ns: AtomicU64,
     pub start: Barrier,
+    /// Stall catcher: freeze the kernel trace on the first wake-up later
+    /// than `stall_ns`.
+    pub tracer: Option<Arc<Tracer>>,
+    pub stall_ns: u64,
+    pub stall: Mutex<Option<Stall>>,
 }
 
 fn now_ns() -> i128 {
@@ -98,6 +104,20 @@ pub fn measure(cpu: usize, p: &Params, shared: &Shared) -> Result<Hist, String> 
         let t = now_ns();
         let late = (t - next).max(0) as u64;
         h.record(late);
+        if late > shared.stall_ns {
+            if let Some(tr) = &shared.tracer {
+                if !tr.frozen() {
+                    let msg = format!("jitterprobe: cpu{cpu} woke {late} ns late (deadline {next} ns mono)\n");
+                    if tr.freeze(&msg) {
+                        *shared.stall.lock().unwrap() = Some(Stall {
+                            cpu,
+                            deadline_ns: next as u64,
+                            wake_ns: t as u64,
+                        });
+                    }
+                }
+            }
+        }
         if late > local_max {
             local_max = late;
             shared.max_ns.fetch_max(late, Ordering::Relaxed);

@@ -290,6 +290,42 @@ function facts(run) {
   return wrap;
 }
 
+/** The stall catcher's report (jitterprobe --trace-stall). */
+function stallTrace(st) {
+  const box = document.createElement('div');
+  box.className = 'stall';
+  const h = document.createElement('h3');
+  h.textContent = `Stall trace: CPU ${st.cpu} woke ${fmtUs(st.late_us)} late`;
+  const p = document.createElement('p');
+  p.className = 'note';
+  const silent = `${fmtUs(st.silent_us)} (${Math.round(st.silent_share * 100)} % of the stall)`;
+  p.textContent = `${st.events_in_stall} kernel events on that CPU during the stall. Longest stretch with no event at all: ${silent}. A long silence means the CPU was doing something that emits no trace events: interrupts disabled, or time spent in firmware.`;
+  const t = document.createElement('table');
+  t.className = 'percpu mono';
+  t.innerHTML = '<thead><tr><th>What ran during the stall</th><th>kind</th><th>time</th><th>share</th></tr></thead>';
+  const tb = document.createElement('tbody');
+  for (const a of st.activities ?? []) {
+    const tr = document.createElement('tr');
+    for (const v of [a.name, a.kind, fmtUs(a.us), `${Math.round(a.share * 100)} %`]) {
+      const td = document.createElement('td');
+      td.textContent = v;
+      tr.append(td);
+    }
+    tb.append(tr);
+  }
+  t.append(tb);
+  const pre = document.createElement('pre');
+  pre.className = 'trace';
+  pre.textContent = [
+    'last event before the silence:',
+    st.before_silence ?? '(none)',
+    'first event after it:',
+    st.after_silence ?? '(none)',
+  ].join('\n');
+  box.append(h, p, t, pre);
+  return box;
+}
+
 function detailRow(run) {
   const tr = document.createElement('tr');
   tr.className = 'detail';
@@ -307,6 +343,8 @@ function detailRow(run) {
     ? `${fmtInt(run.stats.overflow)} wake-ups were later than the histogram range (${run.run.hist_max_us} µs); only the maximum is known for those.`
     : 'Hover the bars to read how many wake-ups were at least that late.';
   chart.append(h, histogram(run), note);
+  const st = run.stall_trace;
+  if (st && st.late_us != null) chart.append(stallTrace(st));
   grid.append(chart, facts(run));
   td.append(grid);
   tr.append(td);

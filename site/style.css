@@ -402,6 +402,29 @@ tr.detail td {
   font-weight: 600;
 }
 
+.stall {
+  margin-top: 14px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+
+.stall .percpu td:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.stall .percpu th:nth-child(2),
+.stall .percpu td:nth-child(2) {
+  text-align: left;
+}
+
+pre.trace {
+  margin-top: 8px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---- drop zone ------------------------------------------------------ */
 
 .drop {
