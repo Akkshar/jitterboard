@@ -22,6 +22,10 @@ Raspberry Pi 5, 6.12.105 (three preemption models), `console=ttyAMA10,115200`,
 - `workaround/preempt-disconnect-no-dump-obss.json`: the same after
   reloading brcmfmac with `feature_disable=0x200000` (DUMP_OBSS only, the
   survey dump): 0 error lines.
+- `fix/`: two brcmfmac patches and their A/B runs on the voluntary kernel.
+  Patch B keeps the ten channels disabled (0 refusals, 0 error lines, worst
+  53 µs, against 60 lines and 7,170 µs for the stock driver). See
+  [fix/README.md](fix/README.md).
 
 `node analyse.mjs` prints the summary table and the line-length fit;
 `node analyse.mjs wifi` the Wi-Fi runs. The run label in each file says what

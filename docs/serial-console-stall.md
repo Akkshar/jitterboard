@@ -117,14 +117,25 @@ so it waits out the rest of the line.
 
 ## 5. The real trigger, on demand
 
-Why only after the hotspot vanished? At boot, brcmfmac asks the Wi-Fi
-firmware which channels it supports and marks the other ten disabled:
-channels 34, 38, 42 and 46 (the old Japan-only 5 GHz set) and 144 to 165.
-On a disconnect the kernel's wireless core resets the regulatory domain
-(the log shows `REGDOM-CHANGE … type=WORLD`, then back to `IN`). That
-recomputes the channel flags from the regulatory database and re-enables
-all ten. From then on, every survey asks the firmware for channels it
-refuses, and the driver logs each refusal at error level.
+Why only after the hotspot vanished? When the driver loads, brcmfmac asks
+the Wi-Fi firmware which channels it supports and marks the other ten
+disabled: channels 34, 38, 42 and 46 (the old Japan-only 5 GHz set) and 144
+to 165. The first connection undoes that. The hotspot's beacons carry a
+country element (IN), so the kernel's wireless core rebuilds every
+channel's flags from the regulatory database. Then it calls the driver's
+regulatory callback, which sees that the firmware already has country IN
+and returns without applying its own list again. From then on all ten are
+enabled. Nothing shows while the board stays connected, because the driver
+only runs its survey dump while disconnected. Once the connection is lost,
+every scan's survey asks the firmware for the ten channels it refuses, and
+the driver logs each refusal at error level. (A disconnect also resets the
+regulatory domain, and the log shows `REGDOM-CHANGE … type=WORLD`, then back
+to `IN`. That rebuild takes the same early return.)
+
+I first blamed the reset alone. A trace of the callback on a fresh driver
+load showed the ten channels disabled before the first connection and
+enabled right after it, with `Country code already set` logged each time.
+Section 8 has the fix.
 
 The driver bug itself is known. [raspberrypi/linux#6049](https://github.com/raspberrypi/linux/issues/6049)
 has tracked these error lines since 2024. A contributor there traced them
@@ -133,19 +144,22 @@ the regulatory restore wipes the flags `brcmf_setup_wiphybands` set at
 start-up. Raspberry Pi OS ships a workaround,
 `brcmfmac feature_disable=0x282000` in `/usr/lib/modprobe.d/rpi-brcmfmac.conf`,
 that turns off the survey dump among other features. Ubuntu doesn't ship
-it. The messages are rate-limited (`net_ratelimit()`, 10 per 5 s), but that
-still lets all ten of each scan through. What these measurements add is the
+it. Nothing limits the messages either. The Raspberry Pi kernel config sets
+`CONFIG_BRCMDBG`, which takes the rate limit off `brcmf_err` entirely, and
+without it `net_ratelimit()` (10 per 5 s) would still let all ten of each
+scan through. What these measurements add is the
 cost: on a kernel without PREEMPT_RT, with a serial console, every one of
 those lines stalls a CPU for 7 ms. I've [posted these measurements on the
 issue](https://github.com/raspberrypi/linux/issues/6049#issuecomment-7386645234).
 
 It also explains the 37 clean boots. The hotspot never came back, so every
 later boot searched for it without ever connecting: scans, but no
-disconnect, no reset, and the ten channels stayed disabled. Searching alone
-is harmless. It took a connection that was then lost.
+country element and no reset, so the ten channels stayed disabled.
+Searching alone is harmless. It took a connection that was then lost.
 
-The same reset can be done by hand: `iw reg set 00`, then `iw reg set IN`. Before, the
-ten channels showed as disabled and a survey dump logged nothing. After,
+The same rebuild can be done by hand: `iw reg set 00`, then `iw reg set IN`. Before,
+on a board that was searching and had not connected, the ten channels showed
+as disabled and a survey dump logged nothing. After,
 they were enabled and one survey dump logged the same ten errors, for the
 same channels, in the same order as on the bad boot. wpa_supplicant's own
 scans then kept logging them every 10.8 s.
@@ -244,9 +258,67 @@ don't know why yet. The traced real line matches 115200 baud exactly.)
   lines, no stalls, worst wake-up 22.4 µs. With the option set, the Wi-Fi
   associated with the access point as usual. Raspberry Pi OS's `0x282000` also turns this bit off, along
   with the firmware supplicant and SAE.
+- **Or fix the driver.** A ten-line patch keeps the ten channels disabled,
+  so the survey never asks for them. Section 8.
 - **A run is a sample of a boot, and a boot is a sample of its
   surroundings.** Nothing about the kernel changed between the bad boot and
   the 37 good ones. A phone's hotspot turned off.
 
 The raw results are in `archive/preempt-stall-hunt/` and
 `archive/printk-console/`, with the script that produces the table above.
+
+## 8. Fixing the driver
+
+Section 5 ended at an early return. It's in `brcmf_cfg80211_reg_notifier()`,
+the callback the wireless core runs after it rebuilds the channel flags
+(comments added):
+
+```c
+err = brcmf_translate_country_code(ifp->drvr, alpha2, &ccreq);
+if (err)                        /* -EAGAIN: "Country code already set" */
+        return;
+
+err = brcmf_fil_iovar_data_set(ifp, "country", &ccreq, sizeof(ccreq));
+if (err) {
+        bphy_err(drvr, "Firmware rejected country setting\n");
+        return;
+}
+brcmf_setup_wiphybands(cfg);    /* only reached for a new country */
+```
+
+`brcmf_setup_wiphybands()` asks the firmware for its channel list and
+disables the rest. It only runs when the country changes, and on this
+board the country never changes: the firmware starts with IN, and the
+hotspot's country element says IN. So every rebuild loses the list, and
+nothing puts it back.
+
+The fix is ten lines: on `-EAGAIN`, apply the firmware's list again before
+returning. A second, smaller patch logs the refusal itself at debug level
+instead of as an error. That one treats the symptom, not the cause, but it
+would also cover any other reason the firmware refuses a survey channel.
+
+I built both as modules against the voluntary kernel's own build tree. A
+stock module built the same way has the same code as the deployed one. Then
+I ran the natural trigger on each: reload the driver, connect, disconnect,
+then a scan every 10.8 s for a minute. Kprobes on the driver's iovar function
+counted the channel requests the firmware refused, so a refusal is counted
+even when nothing is logged.
+
+| brcmfmac | Ten channels after connecting | Refused by the firmware | Error lines | Stalls over 1 ms | Worst wake-up |
+|---|---|---|---|---|---|
+| stock | enabled | 60 | 60 | 60 | 7,169.7 µs |
+| patch B: apply the list again | disabled | 0 | 0 | 0 | **53.4 µs** |
+| patch B, loaded at boot | disabled | 0 | 0 | 0 | 51.1 µs |
+| patch A: debug level | enabled | 60 | 0 | 0 | 50.5 µs |
+
+Patch B removes the cause. The ten channels stay disabled, the survey never
+asks for them, and the firmware has nothing to refuse. Patch A only keeps
+the lines out of the log. The firmware refused the same 60 requests, but
+nothing reached the console, so the stalls went too. Wi-Fi reconnected
+normally after every run, with either patch.
+
+The patches, the runs and the probe setup are in
+[`archive/printk-console/fix/`](../archive/printk-console/fix/README.md).
+Both apply unchanged to `rpi-6.18.y`, the current Raspberry Pi branch, and
+patch B applies to mainline with one identifier changed. Neither has been
+submitted yet.

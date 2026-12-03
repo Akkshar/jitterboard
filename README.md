@@ -35,7 +35,11 @@ driver logged 10 error lines per scan. The kernel console is the Pi's
 with interrupts off: 82 characters × 86.8 µs = 7.1 ms. A line-length sweep
 reproduces it to within 1% (87.4 µs per character, R² = 1.00000), the real
 Wi-Fi trigger reproduces it on demand, and it vanishes with PREEMPT_RT or
-with error lines kept off the console.
+with error lines kept off the console. The driver bug behind the lines is
+an early return in brcmfmac's regulatory callback. A ten-line patch
+(`archive/printk-console/fix/`) keeps the firmware's channel list applied:
+0 refused channels, 0 error lines and a 53 µs worst case, where the stock
+driver had 60 lines and 7.17 ms.
 Write-ups: [part 1, the hunt](docs/one-boot-in-eight.md) and
 [part 2, the cause](docs/serial-console-stall.md).
 
