@@ -24,7 +24,9 @@ jobs:
       - run: cargo build --release --target aarch64-unknown-linux-musl
       - run: cargo build --release --target x86_64-unknown-linux-musl
       - name: Smoke test (no RT in CI, so --no-rt; the result is marked invalid)
-        run: ./target/x86_64-unknown-linux-musl/release/jitterprobe --no-rt --duration 2 --interval 1000 --out smoke.json && grep -q '"schema": "jitterboard/1"' smoke.json
+        run: |
+          ./target/x86_64-unknown-linux-musl/release/jitterprobe --no-rt --duration 2 --interval 1000 --out smoke.json
+          grep -q '"schema": "jitterboard/1"' smoke.json
       - run: |
           mkdir dist
           cp target/aarch64-unknown-linux-musl/release/jitterprobe dist/jitterprobe-aarch64
