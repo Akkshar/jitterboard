@@ -320,5 +320,7 @@ normally after every run, with either patch.
 The patches, the runs and the probe setup are in
 [`archive/printk-console/fix/`](../archive/printk-console/fix/README.md).
 Both apply unchanged to `rpi-6.18.y`, the current Raspberry Pi branch, and
-patch B applies to mainline with one identifier changed. Neither has been
-submitted yet.
+patch B applies to mainline with one identifier changed. I've [posted the
+cause and the patch on the issue](https://github.com/raspberrypi/linux/issues/6049#issuecomment-7390548335),
+with two corrections to my first comment. Neither patch has been submitted
+as a pull request yet.
