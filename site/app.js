@@ -340,7 +340,7 @@ function stallTrace(st) {
   const tb = document.createElement('tbody');
   for (const a of st.activities ?? []) {
     const tr = document.createElement('tr');
-    for (const v of [a.name, a.kind, fmtUs(a.us), `${Math.round(a.share * 100)} %`]) {
+    for (const v of [a.name.replace(/^action=/, ''), a.kind, fmtUs(a.us), `${Math.round(a.share * 100)} %`]) {
       const td = document.createElement('td');
       td.textContent = v;
       tr.append(td);

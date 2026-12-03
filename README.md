@@ -39,6 +39,8 @@ with error lines kept off the console.
 Write-ups: [part 1, the hunt](docs/one-boot-in-eight.md) and
 [part 2, the cause](docs/serial-console-stall.md).
 
+![jitterprobe's stall catcher on the board's page: the stall was one kernel log line on the serial console](docs/img/stall-report.png)
+
 **Live:** https://akkshar.github.io/jitterboard/
 
 ## Build

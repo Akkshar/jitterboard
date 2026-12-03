@@ -126,6 +126,18 @@ recomputes the channel flags from the regulatory database and re-enables
 all ten. From then on, every survey asks the firmware for channels it
 refuses, and the driver logs each refusal at error level.
 
+The driver bug itself is known. [raspberrypi/linux#6049](https://github.com/raspberrypi/linux/issues/6049)
+has tracked these error lines since 2024. A contributor there traced them
+with a debugger ([LP: #2063365](https://bugs.launchpad.net/ubuntu/+source/linux-raspi/+bug/2063365)):
+the regulatory restore wipes the flags `brcmf_setup_wiphybands` set at
+start-up. Raspberry Pi OS ships a workaround,
+`brcmfmac feature_disable=0x282000` in `/usr/lib/modprobe.d/rpi-brcmfmac.conf`,
+that turns off the survey dump among other features. Ubuntu doesn't ship
+it. The messages are rate-limited (`net_ratelimit()`, 10 per 5 s), but that
+still lets all ten of each scan through. What these measurements add is the
+cost: on a kernel without PREEMPT_RT, with a serial console, every one of
+those lines stalls a CPU for 7 ms.
+
 It also explains the 37 clean boots. The hotspot never came back, so every
 later boot searched for it without ever connecting: scans, but no
 disconnect, no reset, and the ten channels stayed disabled. Searching alone
@@ -190,6 +202,10 @@ then logged nothing for 7,118.0 µs. That is 82 characters at 115200 baud
 (82 × 86.806 µs = 7,118.1 µs) to within a tenth of a microsecond. The
 first thing to happen once interrupts came back on was the overdue timer
 interrupt, which woke the probe's thread.
+
+Dropped onto the board's page, the same result file reads like this:
+
+![The site's view of the traced run: a histogram whose worst case sits at 7.16 ms, and a stall report naming the brcmfmac line as 100% of the stall](img/stall-report.png)
 
 (The sweep's slope, 87.4 µs per character, is 0.7% steeper than this. I
 don't know why yet. The traced real line matches 115200 baud exactly.)
