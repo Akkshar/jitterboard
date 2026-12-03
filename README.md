@@ -65,6 +65,17 @@ sudo ./jitterprobe-aarch64 --load mixed  # under the built-in load
 ./jitterprobe-aarch64 --help
 ```
 
+Or let [`tools/measure.sh`](tools/measure.sh) do the download, checksum and
+both runs. On a `PREEMPT_DYNAMIC` kernel (most distribution kernels: Ubuntu,
+Fedora, Arch) `--modes` also measures each preemption mode, switched at
+runtime through `/sys/kernel/debug/sched/preempt`, so one boot gives the
+voluntary and full rows:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Akkshar/jitterboard/main/tools/measure.sh
+sh measure.sh --modes
+```
+
 To put a result on the board, [submit it](https://github.com/Akkshar/jitterboard/issues/new?template=submit-result.yml)
 or open a pull request adding the file to `site/data/runs/`; CI validates it.
 
