@@ -6,6 +6,8 @@ mod hist;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod json;
 #[cfg(target_os = "linux")]
+mod kmsg;
+#[cfg(target_os = "linux")]
 mod load;
 #[cfg(target_os = "linux")]
 mod measure;

@@ -237,7 +237,9 @@ function consoleText(run) {
     serial && !/RT/.test(run.preempt) && (c.loglevel ?? 0) > 3
       ? ` — error lines go out on a ${serial[1]}-baud serial console with interrupts off (about ${Math.round(1e7 / serial[1])} µs per character on this kernel)`
       : '';
-  return boot + lvl + warn;
+  const k = run.conditions?.kernel_log;
+  const sent = warn && k?.to_console ? `; ${fmtInt(k.to_console)} line(s) went out during this run` : '';
+  return boot + lvl + warn + sent;
 }
 
 function facts(run) {
@@ -271,6 +273,17 @@ function facts(run) {
     rows.push(['Pi firmware', `throttle flags ${c.pi_throttled_start} → ${c.pi_throttled_end}${limit}`]);
   }
   if (run.console) rows.push(['Kernel console', consoleText(run)]);
+  // Probe 0.3.1+: kernel log lines written during the run (counts only).
+  if (c.kernel_log) {
+    const k = c.kernel_log;
+    const shown = k.to_console != null ? `, ${fmtInt(k.to_console)} at a level the console prints` : '';
+    rows.push(['Kernel log', `${fmtInt(k.lines)} line(s) during the run${shown}${k.overflowed ? ' (log overflowed; more were written)' : ''}`]);
+  }
+  if (run.power) {
+    const p = run.power;
+    const parts = [p.on_ac == null ? null : p.on_ac ? 'on AC power' : 'on battery', p.platform_profile ? `${p.platform_profile} profile` : null];
+    rows.push(['Power', parts.filter(Boolean).join(' · ')]);
+  }
   if (run.clocksource) rows.push(['Clock source', run.clocksource]);
   if (run.governors?.length) rows.push(['CPU governor', run.governors.join(', ')]);
   if (r.label) rows.push(['Label', r.label]);

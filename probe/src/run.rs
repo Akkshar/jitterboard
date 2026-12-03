@@ -2,6 +2,7 @@
 
 use crate::hist::Hist;
 use crate::json::J;
+use crate::kmsg;
 use crate::load::{self, Load};
 use crate::measure::{self, Params, Shared};
 use crate::trace::{self, Tracer};
@@ -10,6 +11,8 @@ use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const LEVELS: [&str; 8] = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
 const USAGE: &str = "\
 jitterprobe - measure how late Linux wakes a real-time thread, per CPU
@@ -39,8 +42,14 @@ usage: sudo jitterprobe [options]
   -V, --version    version
 
 The result file holds the latency histogram, the board model, CPU,
-kernel version and preemption model, and latency-related boot options.
-It does not include the hostname or serial numbers.";
+kernel version and preemption model, latency-related boot options, where
+kernel log lines go and how many were written during the run. It does not
+include the hostname, serial numbers or the text of kernel log lines.
+
+Without PREEMPT_RT, a kernel log line sent to a serial console holds a CPU
+with interrupts off until it is sent (about 7 ms for 80 characters at
+115200 baud). jitterprobe says so before the run when that applies, and
+names the most frequent kernel log line afterwards.";
 
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
@@ -212,6 +221,20 @@ pub fn run() -> Result<(), String> {
     let dma_ok = dma.is_ok();
 
     let (system, kernel) = sysinfo::describe();
+    let console = sysinfo::Console::read();
+    let serial = console.serial_stall(&kernel.preempt);
+    if let Some((dev, baud)) = &serial {
+        let level = console.loglevel.unwrap_or(0);
+        eprintln!(
+            "note: kernel log lines up to level {} ({}) go to the serial console {dev} at {baud} baud. On a kernel
+                   without PREEMPT_RT each one holds a CPU with interrupts off while it is sent, about {:.0} us per
+                   character ({:.1} ms for an 80-character line). `dmesg -n 3` keeps error lines off the console.",
+            level - 1,
+            LEVELS[(level - 1).clamp(0, 7) as usize],
+            1e7 / *baud as f64,
+            1e4 * 82.0 / *baud as f64
+        );
+    }
     let temp_start = sysinfo::max_temp_c();
     let throttle_start = sysinfo::pi_throttled();
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -260,6 +283,7 @@ pub fn run() -> Result<(), String> {
             .map_err(|e| format!("cannot start thread: {e}"))?;
         threads.push((cpu, t));
     }
+    let kmsg = kmsg::Watch::start();
     shared.start.wait();
     let t0 = Instant::now();
     let mut temp_max = temp_start;
@@ -314,6 +338,7 @@ pub fn run() -> Result<(), String> {
             }
         }
     }
+    let klog = kmsg.map(kmsg::Watch::finish);
     running.stop();
     drop(dma);
     if let Some(e) = first_err {
@@ -405,6 +430,22 @@ pub fn run() -> Result<(), String> {
                 ("pi_throttled_start", J::opt_str(throttle_start)),
                 ("pi_throttled_end", J::opt_str(throttle_end)),
                 ("pi_temp_limit_c", J::opt_num(sysinfo::pi_temp_limit())),
+                (
+                    "kernel_log",
+                    match &klog {
+                        Some((lines, lost)) => J::Obj(vec![
+                            ("lines", J::Int(lines.len() as i64)),
+                            (
+                                "to_console",
+                                console.loglevel.map_or(J::Null, |lv| {
+                                    J::Int(lines.iter().filter(|l| i64::from(l.level) < lv).count() as i64)
+                                }),
+                            ),
+                            ("overflowed", J::Bool(*lost)),
+                        ]),
+                        None => J::Null,
+                    },
+                ),
             ]),
         ),
         ("all", J::Obj(stats(&all))),
@@ -450,10 +491,37 @@ pub fn run() -> Result<(), String> {
         (None, Some(th)) => println!("  no wake-up was later than {th} us; nothing to trace"),
         _ => {}
     }
+    if let Some((lines, lost)) = &klog {
+        let lv = console.loglevel.unwrap_or(0);
+        let shown: Vec<&kmsg::Line> = lines.iter().filter(|l| i64::from(l.level) < lv).collect();
+        let more = if *lost { " (the kernel log overflowed; more were written)" } else { "" };
+        match &serial {
+            Some((dev, baud)) if !shown.is_empty() => {
+                println!("  kernel log: {} line(s) during the run, {} of them sent to {dev}{more}", lines.len(), shown.len());
+                if let Some((text, n)) = kmsg::most_common(&shown) {
+                    // On the wire: "[%5lu.%06lu] " (15 chars) + text + CR LF, 10 bits a character.
+                    let ms = (text.chars().count() + 17) as f64 * 1e4 / *baud as f64;
+                    println!("    most often ({n}x, about {ms:.1} ms with interrupts off each): {}", clip(&text, 100));
+                }
+            }
+            _ if !lines.is_empty() => {
+                println!("  kernel log: {} line(s) during the run{more}", lines.len());
+                let all: Vec<&kmsg::Line> = lines.iter().collect();
+                if let Some((text, n)) = kmsg::most_common(&all) {
+                    println!("    most often ({n}x): {}", clip(&text, 100));
+                }
+            }
+            _ => {}
+        }
+    }
     if !problems.is_empty() {
         println!("  not valid for the scoreboard: {}", problems.join(", "));
     }
     Ok(())
+}
+
+fn clip(s: &str, n: usize) -> String {
+    if s.chars().count() <= n { s.to_string() } else { s.chars().take(n - 1).collect::<String>() + "…" }
 }
 
 #[cfg(test)]

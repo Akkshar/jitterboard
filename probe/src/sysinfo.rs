@@ -172,26 +172,61 @@ fn cmdline() -> J {
 /// kernel each line printed to a serial console holds one CPU with
 /// interrupts off until the UART has sent it (87 µs per character at
 /// 115200 baud), so a chatty driver plus a serial console is a stall.
-fn console() -> J {
-    let boot: Vec<String> = read("/proc/cmdline")
-        .unwrap_or_default()
-        .split_whitespace()
-        .filter_map(|t| t.strip_prefix("console=").map(str::to_string))
-        .collect();
-    // /proc/consoles: "ttyAMA10             -W- (E   p a)  204:74"
-    let active: Vec<String> = read("/proc/consoles")
-        .unwrap_or_default()
-        .lines()
-        .filter(|l| l.split('(').nth(1).is_some_and(|f| f.contains('E')))
-        .filter_map(|l| l.split_whitespace().next().map(str::to_string))
-        .collect();
-    let level = read("/proc/sys/kernel/printk")
-        .and_then(|v| v.split_whitespace().next().and_then(|n| n.parse::<i64>().ok()));
-    J::Obj(vec![
-        ("boot", J::Arr(boot.into_iter().map(J::str).collect())),
-        ("enabled", J::Arr(active.into_iter().map(J::str).collect())),
-        ("loglevel", level.map_or(J::Null, J::Int)),
-    ])
+pub struct Console {
+    pub boot: Vec<String>,
+    pub enabled: Vec<String>,
+    pub loglevel: Option<i64>,
+}
+
+impl Console {
+    pub fn read() -> Console {
+        let boot = read("/proc/cmdline")
+            .unwrap_or_default()
+            .split_whitespace()
+            .filter_map(|t| t.strip_prefix("console=").map(str::to_string))
+            .collect();
+        // /proc/consoles: "ttyAMA10             -W- (E   p a)  204:74"
+        let enabled = read("/proc/consoles")
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| l.split('(').nth(1).is_some_and(|f| f.contains('E')))
+            .filter_map(|l| l.split_whitespace().next().map(str::to_string))
+            .collect();
+        let loglevel = read("/proc/sys/kernel/printk")
+            .and_then(|v| v.split_whitespace().next().and_then(|n| n.parse::<i64>().ok()));
+        Console { boot, enabled, loglevel }
+    }
+
+    pub fn json(&self) -> J {
+        J::Obj(vec![
+            ("boot", J::Arr(self.boot.iter().cloned().map(J::Str).collect())),
+            ("enabled", J::Arr(self.enabled.iter().cloned().map(J::Str).collect())),
+            ("loglevel", self.loglevel.map_or(J::Null, J::Int)),
+        ])
+    }
+
+    /// The serial console that stalls this kernel, as (device, baud): one
+    /// set with a baud rate at boot and still enabled, on a kernel without
+    /// PREEMPT_RT, with a log level that lets error lines through (> 3).
+    /// Serial devices have letters after "tty" (ttyS0, ttyAMA10); tty1 is a
+    /// virtual terminal.
+    pub fn serial_stall(&self, preempt: &str) -> Option<(String, u32)> {
+        if preempt.contains("PREEMPT_RT") || self.loglevel.is_none_or(|l| l <= 3) {
+            return None;
+        }
+        self.boot.iter().find_map(|b| {
+            let (dev, opts) = b.split_once(',')?;
+            let kind = dev.strip_prefix("tty")?.trim_end_matches(|c: char| c.is_ascii_digit());
+            if kind.is_empty() || !kind.chars().all(|c| c.is_ascii_alphabetic()) {
+                return None;
+            }
+            if !self.enabled.is_empty() && !self.enabled.iter().any(|e| e == dev) {
+                return None;
+            }
+            let digits: String = opts.chars().take_while(char::is_ascii_digit).collect();
+            Some((dev.to_string(), digits.parse().ok().filter(|b| *b > 0)?))
+        })
+    }
 }
 
 fn kernel_config(release: &str) -> (Option<f64>, Option<bool>) {
@@ -237,6 +272,28 @@ fn freq_range(cpus: &[usize]) -> J {
         return J::Null;
     }
     J::Obj(vec![("min_khz", J::Int(lo as i64)), ("max_khz", J::Int(hi as i64))])
+}
+
+/// Laptops: on battery the CPUs sit in deeper idle states and lower clocks,
+/// and the firmware power profile (quiet / balanced / performance) changes
+/// both. Null where the machine reports neither (most boards).
+fn power() -> J {
+    let mut on_ac: Option<bool> = None;
+    if let Ok(dir) = fs::read_dir("/sys/class/power_supply") {
+        for e in dir.flatten() {
+            let p = e.path().to_string_lossy().into_owned();
+            if read(&format!("{p}/type")).as_deref() == Some("Mains") {
+                if let Some(v) = read(&format!("{p}/online")) {
+                    on_ac = Some(on_ac.unwrap_or(false) || v == "1");
+                }
+            }
+        }
+    }
+    let profile = read("/sys/firmware/acpi/platform_profile");
+    if on_ac.is_none() && profile.is_none() {
+        return J::Null;
+    }
+    J::Obj(vec![("on_ac", on_ac.map_or(J::Null, J::Bool)), ("platform_profile", J::opt_str(profile))])
 }
 
 pub struct Virt {
@@ -319,13 +376,14 @@ pub fn describe() -> (J, Kernel) {
                 ("hz", J::opt_num(hz)),
                 ("nohz_full_config", nohz_full.map_or(J::Null, J::Bool)),
                 ("cmdline", cmdline()),
-                ("console", console()),
+                ("console", Console::read().json()),
             ]),
         ),
         ("distro", J::opt_str(os_release())),
         ("clocksource", J::opt_str(read("/sys/devices/system/clocksource/clocksource0/current_clocksource"))),
         ("governors", J::Arr(governors(&online).into_iter().map(J::Str).collect())),
         ("freq", freq_range(&online)),
+        ("power", power()),
         ("virtualized", J::Bool(virt.virtualized)),
         ("wsl", J::Bool(virt.wsl)),
     ]);
@@ -341,5 +399,26 @@ mod tests {
         assert_eq!(parse_cpu_list("0-3"), vec![0, 1, 2, 3]);
         assert_eq!(parse_cpu_list("0,2-3,7\n"), vec![0, 2, 3, 7]);
         assert_eq!(parse_cpu_list(""), Vec::<usize>::new());
+    }
+
+    fn con(boot: &[&str], enabled: &[&str], level: i64) -> Console {
+        Console {
+            boot: boot.iter().map(|s| s.to_string()).collect(),
+            enabled: enabled.iter().map(|s| s.to_string()).collect(),
+            loglevel: Some(level),
+        }
+    }
+
+    #[test]
+    fn finds_the_serial_console_that_stalls() {
+        let pi = con(&["tty1", "ttyAMA10,115200"], &["tty1", "ttyAMA10"], 4);
+        assert_eq!(pi.serial_stall("PREEMPT"), Some(("ttyAMA10".into(), 115200)));
+        assert_eq!(pi.serial_stall("PREEMPT_DYNAMIC voluntary"), Some(("ttyAMA10".into(), 115200)));
+        assert_eq!(pi.serial_stall("PREEMPT_RT"), None, "RT prints from a thread");
+        assert_eq!(con(&["ttyAMA10,115200"], &["ttyAMA10"], 3).serial_stall("PREEMPT"), None, "dmesg -n 3");
+        assert_eq!(con(&["tty1"], &["tty1"], 7).serial_stall("PREEMPT"), None, "a VT is not serial");
+        assert_eq!(con(&["ttyS0,9600n8"], &[], 7).serial_stall("PREEMPT"), Some(("ttyS0".into(), 9600)));
+        assert_eq!(con(&["ttyS0,115200"], &["tty0"], 7).serial_stall("PREEMPT"), None, "not enabled");
+        assert_eq!(con(&["ttyS0"], &["ttyS0"], 7).serial_stall("PREEMPT"), None, "no baud rate given");
     }
 }

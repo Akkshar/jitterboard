@@ -47,6 +47,7 @@ export function summarise(id, r) {
     clocksource: s.clocksource ?? null,
     governors: s.governors ?? [],
     freq: s.freq ?? null,
+    power: s.power ?? null,
     virtualized: !!s.virtualized,
     run: r.run,
     conditions: r.conditions ?? {},

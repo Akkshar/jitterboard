@@ -137,6 +137,10 @@ The latency histogram (1 µs bins), min/mean/percentiles/max per CPU and
 overall, run parameters, board model, CPU, core count, kernel release and
 version string, preemption model, HZ, latency-related boot options (from a
 fixed allow-list), where kernel log lines go (`console=` options, enabled
-consoles, console log level), distro, clock source, CPU governor,
-temperatures and Pi throttle flags. It does **not** include the hostname, serial numbers,
-or the full kernel command line.
+consoles, console log level), how many kernel log lines were written
+during the run and how many reached the console, distro, clock source, CPU
+governor, AC power and firmware power profile on laptops, temperatures and
+Pi throttle flags. It does **not** include the hostname, serial numbers,
+the full kernel command line, or the text of kernel log lines (those can
+carry addresses and serial numbers; jitterprobe shows the most frequent one
+on the terminal only).
