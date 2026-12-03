@@ -7,7 +7,8 @@
 #   sh measure.sh --modes "voluntary full" --label "fans on max"
 #
 # Downloads the latest jitterprobe release, checks it against SHA256SUMS and
-# runs it with sudo. Results land in ./jitterboard-results/. Options after
+# runs it with sudo. CURL_FLAGS=-4 forces IPv4 for the downloads (for
+# networks whose IPv6/NAT64 route doesn't work). Results land in ./jitterboard-results/. Options after
 # the script's own are passed to jitterprobe.
 #
 # --modes [LIST]: most distribution kernels (Ubuntu, Fedora, Arch, Debian 13)
@@ -49,8 +50,10 @@ mkdir -p "$dir"; cd "$dir"
 url=https://github.com/Akkshar/jitterboard/releases/latest/download
 bin=jitterprobe-$arch
 say "Downloading $bin"
-curl -fsSLO "$url/$bin"
-curl -fsSLO "$url/SHA256SUMS"
+# shellcheck disable=SC2086 # CURL_FLAGS is meant to split into options
+curl ${CURL_FLAGS:-} -fsSLO "$url/$bin"
+# shellcheck disable=SC2086
+curl ${CURL_FLAGS:-} -fsSLO "$url/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
 chmod +x "$bin"
 ./"$bin" --version
