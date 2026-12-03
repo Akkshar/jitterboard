@@ -1,0 +1,42 @@
+name: Submit a result
+description: Put a jitterprobe run on the board
+title: "Result: <board> on <kernel>"
+labels: ["result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for measuring. Attach the `jp-*.json` file jitterprobe wrote (drag it into the box below).
+        Runs from virtual machines, without root, shorter than a minute or stopped early are marked
+        invalid by the probe and can't go on the board.
+  - type: textarea
+    id: file
+    attributes:
+      label: Result file
+      description: Drag the jp-*.json file here. GitHub attaches it as a link.
+    validations:
+      required: true
+  - type: input
+    id: cooling
+    attributes:
+      label: Cooling
+      placeholder: "e.g. official Active Cooler, passive heatsink, laptop fans"
+    validations:
+      required: true
+  - type: input
+    id: power
+    attributes:
+      label: Power and storage
+      placeholder: "e.g. 27 W USB-C PSU, boots from NVMe"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else that affects latency
+      description: Kernel source (distro or self-built), isolcpus, governor changes, overclocking, what else was running.
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Publishing
+      options:
+        - label: I am fine with this result and the details above being shown publicly on the board.
+          required: true

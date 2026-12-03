@@ -454,8 +454,13 @@ tr.detail td {
   margin-top: 10px;
 }
 
-.method p {
+.method p,
+.measure .aside {
   color: var(--ink-2);
+}
+
+.measure .aside {
+  font-size: 14px;
 }
 
 pre {

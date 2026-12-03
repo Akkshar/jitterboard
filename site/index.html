@@ -104,17 +104,32 @@
         <h2>Measure your board</h2>
         <ol>
           <li>
-            Build <code>jitterprobe</code> (a single static binary) or take one from the releases:
-            <pre><code>cargo build --release --target aarch64-unknown-linux-musl   # or x86_64-unknown-linux-musl</code></pre>
+            Download <code>jitterprobe</code>, a single static binary with no dependencies. Use
+            <code>jitterprobe-aarch64</code> on a Raspberry Pi 4 or 5 and other arm64 boards,
+            <code>jitterprobe-x86_64</code> on a PC:
+            <pre><code>curl -LO https://github.com/Akkshar/jitterboard/releases/latest/download/jitterprobe-aarch64
+curl -LO https://github.com/Akkshar/jitterboard/releases/latest/download/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+chmod +x jitterprobe-aarch64</code></pre>
           </li>
           <li>
-            Run it as root for five minutes with nothing else going on:
-            <pre><code>sudo ./jitterprobe</code></pre>
-            Add <code>--load cpu</code> or <code>--load mixed</code> for the built-in background load, which makes
-            boards comparable under stress.
+            Stop anything else you can, then run it as root. Five minutes idle, then five under the built-in load:
+            <pre><code>sudo ./jitterprobe-aarch64
+sudo ./jitterprobe-aarch64 --load mixed</code></pre>
           </li>
-          <li>It writes <code>jp-&lt;board&gt;-&lt;kernel&gt;-&lt;load&gt;-&lt;time&gt;.json</code>. Drop it above to see where it lands, or open a pull request adding it to <code>site/data/runs/</code>.</li>
+          <li>
+            Each run writes <code>jp-&lt;board&gt;-&lt;kernel&gt;-&lt;load&gt;-&lt;time&gt;.json</code>. Drop it above to see
+            where it lands. To put it on the board,
+            <a href="https://github.com/Akkshar/jitterboard/issues/new?template=submit-result.yml">submit it here</a>
+            (attach the file, say how the board is cooled and powered) or open a pull request adding it to
+            <code>site/data/runs/</code>.
+          </li>
         </ol>
+        <p class="aside">
+          The file holds the latency histogram, the board model, CPU, kernel version, preemption model and the
+          boot options that affect latency. It does not include your hostname, serial numbers or the full kernel
+          command line. Source: <a href="https://github.com/Akkshar/jitterboard">github.com/Akkshar/jitterboard</a>.
+        </p>
       </section>
 
       <section class="method" id="method">

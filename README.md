@@ -53,11 +53,17 @@ these build from Windows, macOS or Linux without a cross compiler
 
 ## Measure
 
+Static binaries are on the [releases page](https://github.com/Akkshar/jitterboard/releases/latest)
+(`jitterprobe-aarch64`, `jitterprobe-x86_64`, `SHA256SUMS`).
+
 ```sh
-sudo ./jitterprobe               # 5 minutes, idle
-sudo ./jitterprobe --load mixed  # under the built-in load
-./jitterprobe --help
+sudo ./jitterprobe-aarch64               # 5 minutes, idle
+sudo ./jitterprobe-aarch64 --load mixed  # under the built-in load
+./jitterprobe-aarch64 --help
 ```
+
+To put a result on the board, [submit it](https://github.com/Akkshar/jitterboard/issues/new?template=submit-result.yml)
+or open a pull request adding the file to `site/data/runs/`; CI validates it.
 
 Stop other work on the machine first. On a Raspberry Pi the result also
 records the firmware throttle flags before and after.

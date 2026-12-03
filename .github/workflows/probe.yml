@@ -1,10 +1,11 @@
 name: probe
 
+# No paths filter on push: GitHub applies it to tag pushes too, and a v*
+# tag must always reach the release job.
 on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['probe/**', '.github/workflows/probe.yml']
   pull_request:
     paths: ['probe/**']
 
@@ -48,6 +49,26 @@ jobs:
         with:
           name: jitterprobe
           path: dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Static jitterprobe binaries for arm64 and x86-64 Linux."
+      - name: Tag must match the probe's version
+        run: |
+          chmod +x dist/jitterprobe-*
+          dist/jitterprobe-x86_64 --version | grep -qx "jitterprobe ${GITHUB_REF_NAME#v}"
+      - name: Publish the release
+        run: |
+          cat > notes.md <<'EOF'
+          Static `jitterprobe` binaries for Linux: `jitterprobe-aarch64` (Raspberry Pi 4/5 and other arm64 boards) and `jitterprobe-x86_64` (PCs, mini PCs). No dependencies.
+
+          ```sh
+          curl -LO https://github.com/Akkshar/jitterboard/releases/latest/download/jitterprobe-aarch64
+          curl -LO https://github.com/Akkshar/jitterboard/releases/latest/download/SHA256SUMS
+          sha256sum -c --ignore-missing SHA256SUMS
+          chmod +x jitterprobe-aarch64
+          sudo ./jitterprobe-aarch64            # 5 minutes, idle
+          sudo ./jitterprobe-aarch64 --load mixed
+          ```
+
+          It writes one `jp-<board>-<kernel>-<load>-<time>.json` per run. Drop it on https://akkshar.github.io/jitterboard/ to compare, or submit it.
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "jitterprobe $GITHUB_REF_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
