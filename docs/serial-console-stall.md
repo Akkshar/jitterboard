@@ -136,7 +136,8 @@ that turns off the survey dump among other features. Ubuntu doesn't ship
 it. The messages are rate-limited (`net_ratelimit()`, 10 per 5 s), but that
 still lets all ten of each scan through. What these measurements add is the
 cost: on a kernel without PREEMPT_RT, with a serial console, every one of
-those lines stalls a CPU for 7 ms.
+those lines stalls a CPU for 7 ms. I've [posted these measurements on the
+issue](https://github.com/raspberrypi/linux/issues/6049#issuecomment-7386645234).
 
 It also explains the 37 clean boots. The hotspot never came back, so every
 later boot searched for it without ever connecting: scans, but no
