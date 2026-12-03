@@ -58,12 +58,31 @@ pub fn parse(rec: &[u8]) -> Option<Line> {
     Some(Line { level: (prio & 7) as u8, text: rest.lines().next().unwrap_or("").to_string() })
 }
 
-/// The most repeated line among `lines`, digits ignored (so "chanspec 0xd022"
-/// and "chanspec 0xd026" count as one), with how often it appeared.
+/// `text` with numbers blanked out: decimal digits and whole `0x…` hex
+/// numbers, so "chanspec 0xd022" and "chanspec 0xd02a" read the same.
+fn shape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '0' && matches!(chars.peek(), Some('x' | 'X')) {
+            chars.next();
+            while chars.peek().is_some_and(char::is_ascii_hexdigit) {
+                chars.next();
+            }
+            out.push_str("0x#");
+        } else {
+            out.push(if c.is_ascii_digit() { '#' } else { c });
+        }
+    }
+    out
+}
+
+/// The most repeated line among `lines`, numbers ignored (see `shape`), with
+/// how often it appeared.
 pub fn most_common(lines: &[&Line]) -> Option<(String, usize)> {
     let mut groups: Vec<(String, String, usize)> = Vec::new();
     for l in lines {
-        let key: String = l.text.chars().map(|c| if c.is_ascii_digit() { '#' } else { c }).collect();
+        let key = shape(&l.text);
         match groups.iter_mut().find(|g| g.0 == key) {
             Some(g) => g.2 += 1,
             None => groups.push((key, l.text.clone(), 1)),
@@ -91,10 +110,12 @@ mod tests {
     #[test]
     fn groups_lines_that_differ_only_in_numbers() {
         let a = Line { level: 3, text: "set chanspec 0xd022 fail".into() };
-        let b = Line { level: 3, text: "set chanspec 0xd026 fail".into() };
+        let b = Line { level: 3, text: "set chanspec 0xd02a fail".into() };
         let c = Line { level: 4, text: "something else".into() };
-        let (text, n) = most_common(&[&c, &a, &b]).unwrap();
-        assert_eq!((text.as_str(), n), ("set chanspec 0xd022 fail", 2));
+        let d = Line { level: 3, text: "set chanspec 0xd09d fail".into() };
+        let (text, n) = most_common(&[&c, &a, &b, &d]).unwrap();
+        assert_eq!((text.as_str(), n), ("set chanspec 0xd022 fail", 3));
+        assert_eq!(shape("usb 1-1.2: 0xBEEF at 12 ms"), "usb #-#.#: 0x# at ## ms");
         assert!(most_common(&[]).is_none());
     }
 }

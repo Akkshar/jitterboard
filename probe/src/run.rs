@@ -226,9 +226,10 @@ pub fn run() -> Result<(), String> {
     if let Some((dev, baud)) = &serial {
         let level = console.loglevel.unwrap_or(0);
         eprintln!(
-            "note: kernel log lines up to level {} ({}) go to the serial console {dev} at {baud} baud. On a kernel
-                   without PREEMPT_RT each one holds a CPU with interrupts off while it is sent, about {:.0} us per
-                   character ({:.1} ms for an 80-character line). `dmesg -n 3` keeps error lines off the console.",
+            "note: kernel log lines up to level {} ({}) go to the serial console {dev} at {baud} baud.\n      \
+             Without PREEMPT_RT each one holds a CPU with interrupts off while it is sent:\n      \
+             about {:.0} us per character, {:.1} ms for an 80-character line.\n      \
+             `dmesg -n 3` keeps error lines off the console.",
             level - 1,
             LEVELS[(level - 1).clamp(0, 7) as usize],
             1e7 / *baud as f64,
