@@ -29,11 +29,14 @@ measures it.
 
 **Open question in the seed data:** in one boot, the PREEMPT kernel stalled
 one CPU for ~7.2 ms about once a second (280 events per 5-minute run, in
-every run of that boot). A second boot of the same kernel an hour later did
-not stall at all (24.9 µs idle, 204.8 µs mixed); both boots are on the board.
-A/B runs ruled out the probe's own temperature reads and the kernel's thermal
-polling (zone off and on both clean on the second boot). Cause unknown;
-`site/data/notes.json` attaches this to the affected runs.
+every run of that boot). It was 1 of 8 boots of that kernel; the other 7
+never stalled (`archive/preempt-reboot-study/`). A/B runs ruled out the
+probe's own temperature reads and the kernel's thermal polling. Cause
+unknown; `site/data/notes.json` attaches this to the affected runs.
+Write-up: [A 7-millisecond stall that only one boot in eight
+had](docs/one-boot-in-eight.md).
+
+**Live:** https://akkshar.github.io/jitterboard/
 
 ## Build
 

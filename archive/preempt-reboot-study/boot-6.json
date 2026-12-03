@@ -1,0 +1,181 @@
+{
+  "schema": "jitterboard/1",
+  "tool": {
+    "name": "jitterprobe",
+    "version": "0.2.0"
+  },
+  "run": {
+    "started_utc": "2026-12-03T10:20:16Z",
+    "duration_s": 60.03,
+    "interval_us": 200,
+    "policy": "SCHED_FIFO",
+    "priority": 99,
+    "cpus": [0, 1, 2, 3],
+    "load": "none",
+    "load_note": null,
+    "label": "PREEMPT reboot study, boot 6",
+    "mlockall": true,
+    "cpu_dma_latency_0": true,
+    "hist_max_us": 2000,
+    "valid": true,
+    "problems": []
+  },
+  "system": {
+    "model": "Raspberry Pi 5 Model B Rev 1.0",
+    "cpu": "Cortex-A76",
+    "arch": "aarch64",
+    "cpus_online": 4,
+    "smt_active": false,
+    "kernel": {
+      "release": "6.12.105-preempt-v2+",
+      "version": "#5 SMP PREEMPT Thu Oct  8 19:56:39 UTC 2026",
+      "preempt": "PREEMPT",
+      "hz": null,
+      "nohz_full_config": null,
+      "cmdline": {
+        "nvme_core.default_ps_max_latency_us": "0",
+        "pcie_aspm": "off",
+        "pcie_port_pm": "off"
+      }
+    },
+    "distro": "Ubuntu 24.04.4 LTS",
+    "clocksource": "arch_sys_counter",
+    "governors": ["ondemand"],
+    "freq": {
+      "min_khz": 1500000,
+      "max_khz": 2400000
+    },
+    "virtualized": false,
+    "wsl": false
+  },
+  "conditions": {
+    "temp_c_start": 42.45,
+    "temp_polled": false,
+    "temp_c_max": null,
+    "temp_c_end": 43.55,
+    "pi_throttled_start": "0x0",
+    "pi_throttled_end": "0x0",
+    "pi_temp_limit_c": 70
+  },
+  "all": {
+    "samples": 1200604,
+    "min_us": 1.5,
+    "mean_us": 2.114,
+    "p50_us": 2,
+    "p99_us": 2,
+    "p999_us": 3,
+    "p9999_us": 5,
+    "max_us": 10.061,
+    "overflow": 0,
+    "overruns": 0,
+    "hist": [
+      [1, 66072],
+      [2, 1124764],
+      [3, 9104],
+      [4, 458],
+      [5, 123],
+      [6, 54],
+      [7, 17],
+      [8, 7],
+      [9, 4],
+      [10, 1]
+    ]
+  },
+  "per_cpu": [
+    {
+      "cpu": 0,
+      "samples": 300151,
+      "min_us": 1.556,
+      "mean_us": 2.112,
+      "p50_us": 2,
+      "p99_us": 3,
+      "p999_us": 3,
+      "p9999_us": 6,
+      "max_us": 9.893,
+      "overflow": 0,
+      "overruns": 0,
+      "hist": [
+        [1, 5325],
+        [2, 291403],
+        [3, 3153],
+        [4, 190],
+        [5, 48],
+        [6, 19],
+        [7, 7],
+        [8, 3],
+        [9, 3]
+      ]
+    },
+    {
+      "cpu": 1,
+      "samples": 300151,
+      "min_us": 1.5,
+      "mean_us": 2.081,
+      "p50_us": 2,
+      "p99_us": 2,
+      "p999_us": 3,
+      "p9999_us": 5,
+      "max_us": 10.061,
+      "overflow": 0,
+      "overruns": 0,
+      "hist": [
+        [1, 51426],
+        [2, 246491],
+        [3, 2053],
+        [4, 130],
+        [5, 39],
+        [6, 8],
+        [7, 2],
+        [8, 1],
+        [10, 1]
+      ]
+    },
+    {
+      "cpu": 2,
+      "samples": 300151,
+      "min_us": 1.555,
+      "mean_us": 2.118,
+      "p50_us": 2,
+      "p99_us": 2,
+      "p999_us": 3,
+      "p9999_us": 5,
+      "max_us": 9.04,
+      "overflow": 0,
+      "overruns": 0,
+      "hist": [
+        [1, 5016],
+        [2, 292763],
+        [3, 2284],
+        [4, 46],
+        [5, 15],
+        [6, 20],
+        [7, 5],
+        [8, 1],
+        [9, 1]
+      ]
+    },
+    {
+      "cpu": 3,
+      "samples": 300151,
+      "min_us": 1.556,
+      "mean_us": 2.144,
+      "p50_us": 2,
+      "p99_us": 2,
+      "p999_us": 3,
+      "p9999_us": 5,
+      "max_us": 8.445,
+      "overflow": 0,
+      "overruns": 0,
+      "hist": [
+        [1, 4305],
+        [2, 294107],
+        [3, 1614],
+        [4, 92],
+        [5, 21],
+        [6, 7],
+        [7, 3],
+        [8, 2]
+      ]
+    }
+  ]
+}
