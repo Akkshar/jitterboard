@@ -8,7 +8,7 @@ use crate::measure::{self, Params, Shared};
 use crate::trace::{self, Tracer};
 use crate::sysinfo;
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -270,6 +270,7 @@ pub fn run() -> Result<(), String> {
         setup_failed: AtomicBool::new(false),
         max_ns: AtomicU64::new(0),
         start: Barrier::new(cpus.len() + 1),
+        start_ns: AtomicI64::new(0),
         tracer: tracer.clone(),
         stall_ns: o.trace_stall_us.map_or(u64::MAX, |us| us * 1000),
         stall: Mutex::new(None),
@@ -285,6 +286,10 @@ pub fn run() -> Result<(), String> {
         threads.push((cpu, t));
     }
     let kmsg = kmsg::Watch::start();
+    shared.start.wait(); // every thread is set up
+    // One first deadline for all threads, 1 ms out so that all of them are
+    // released before it.
+    shared.start_ns.store((measure::now_ns() + 1_000_000) as i64, Ordering::SeqCst);
     shared.start.wait();
     let t0 = Instant::now();
     let mut temp_max = temp_start;

@@ -1,6 +1,6 @@
 [package]
 name = "jitterprobe"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 license = "MIT"
 description = "Measures Linux timer wake-up latency per CPU (cyclictest-style) and writes a jitterboard result file"
