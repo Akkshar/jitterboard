@@ -1,0 +1,12 @@
+jitterprobe: 4 CPU(s) [0, 1, 2, 3], 200 us period, SCHED_FIFO 99, load none, 75 s
+
+  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)
+    0    375216      1.6      2      3       5       8     16.3
+    1    375217      1.5      2      3       5       7     16.0
+    2    375217      1.6      2      3       5       8     11.6
+    3    375216      1.4      2      3       4       7     11.3
+  all   1500866      1.4      2      3       5       8     16.3
+
+  PREEMPT_RT on 6.12.105-rt-v2+  ->  results-rtwifi/rt-v2/wifi-jp.json
+  kernel log: 60 line(s) during the run
+    most often (60x): brcmfmac: brcmf_set_channel: set chanspec 0xd022 fail, reason -52

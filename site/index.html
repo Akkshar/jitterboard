@@ -142,9 +142,13 @@ sh measure.sh --modes</code></pre>
       <section class="method" id="method">
         <h2>Method</h2>
         <p>
-          The same measurement as <code>cyclictest -m -S -p99 -i200</code>: one thread per CPU, pinned, SCHED_FIFO
+          The same measurement as <code>cyclictest -m -S -p99 -i200 -A 0</code>: one thread per CPU, pinned, SCHED_FIFO
           priority 99, memory locked, deep idle states held off through <code>/dev/cpu_dma_latency</code>, sleeping
-          to absolute <code>CLOCK_MONOTONIC</code> deadlines every 200&nbsp;µs. Latency is wake-up time minus
+          to absolute <code>CLOCK_MONOTONIC</code> deadlines every 200&nbsp;µs, the same deadlines on every CPU
+          (probe 0.3.2 and later). Under load, how far apart the CPUs wake changes the result by a few
+          microseconds, so plain <code>cyclictest</code>, whose threads wake at chance distances, reads a little
+          higher there; worst cases agree
+          (<a href="https://github.com/Akkshar/jitterboard#validation">validation</a>). Latency is wake-up time minus
           deadline, binned per microsecond and truncated like cyclictest’s histogram. The tail strips share one
           logarithmic axis; bar height is the log of the count, so single rare wake-ups stay visible.
         </p>

@@ -1,0 +1,10 @@
+jitterprobe: 4 CPU(s) [0, 1, 2, 3], 200 us period, SCHED_FIFO 99, load external, 60 s
+
+  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)
+    0    300458      1.3      9     28      43      58     85.6
+    1    300458      1.3     10     26      36      53     87.9
+    2    300458      1.3      8     33      51      71    132.5
+    3    300458      1.3     11     27      38      52     82.7
+  all   1201832      1.3      9     29      44      63    132.5
+
+  PREEMPT_RT on 6.12.105-rt-v2+  ->  results/rt-v2/stress-6-jp.json

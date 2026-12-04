@@ -1,0 +1,1 @@
+{"tag":"wifi-ct","rc":0,"options":"","note":"cyclictest cross-check: Wi-Fi disconnected and scanning every 10.8 s, cyclictest running at the same time","temp_c_start":49.0,"temp_c_end":47.4,"pi_throttled_start":"0x0","pi_throttled_end":"0x0","kernel_log_lines":60,"brcmf_lines":60}

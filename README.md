@@ -6,7 +6,8 @@ measures it.
 
 - **`probe/`**: `jitterprobe`, a single static Rust binary. One pinned
   SCHED_FIFO thread per CPU sleeps to absolute deadlines and records how
-  late each wake-up is. The method is cyclictest's (`-m -S -p99 -i200`),
+  late each wake-up is. The method is cyclictest's (`-m -S -p99 -i200 -A 0`:
+  all threads share one deadline grid, see [Validation](#validation)),
   plus a fingerprint of the board, kernel, preemption model and the boot
   options that affect latency. Built-in `cpu` and `mixed` background loads
   make boards comparable under stress. It writes one JSON file per run.
@@ -48,6 +49,36 @@ Write-ups: [part 1, the hunt](docs/one-boot-in-eight.md) and
 **Live:** https://akkshar.github.io/jitterboard/
 
 ![The board: Raspberry Pi 5 runs ranked by worst case, each with its latency tail on a shared log axis](docs/img/board.png)
+
+## Validation
+
+jitterprobe was checked against cyclictest 2.50 on the same boots of all
+three Pi 5 kernels. The runs alternated at idle and under the same load,
+and both tools also ran at once through the Wi-Fi trigger of the 7 ms
+stall. Every run, table and script is in
+[`archive/cyclictest-xcheck/`](archive/cyclictest-xcheck/).
+
+- **Stalls: the same.** Through the trigger both tools counted 60 wake-ups
+  ≥ 1 ms on the same CPUs. The worst was 7,164 against 7,166 µs on
+  PREEMPT and 7,167 against 7,188 µs on VOLUNTARY. On PREEMPT_RT neither
+  saw one (worst 16 and 27 µs).
+- **Idle: the same** medians, p99 and p99.9 on every kernel.
+- **Under load, it depends on how far apart the CPUs wake.**
+  `cyclictest -A N` starts thread k at k·N µs. On PREEMPT_RT under load,
+  going from N = 0 to N ≥ 20 raised the mean from 8.5 to 13 µs and p99
+  from 20 to 42 µs. Plain cyclictest starts its threads milliseconds
+  apart and reads like N ≥ 20. jitterprobe up to 0.3.1 started its
+  threads a few µs apart by chance, so its figures under load swung from
+  run to run: 15,707 wake-ups ≥ 20 µs in one run, 109,111 in another.
+  Since 0.3.2 every thread shares one first deadline, as with
+  `cyclictest -A 0`. Four runs then counted 12,709 to 15,147 on
+  PREEMPT_RT (cyclictest `-A 0`: 11,941 and 17,137) and 13,707 to 20,415
+  on PREEMPT (14,994 and 15,254). Results under load therefore compare with
+  `cyclictest -A 0`. Plain cyclictest reads 2 to 4 µs higher on the mean
+  there.
+- **The worst case, which the board ranks by, and the long tail beyond
+  100 µs did not depend on the tool or the start:** they varied as much
+  between runs of one configuration as between configurations.
 
 ## Build
 

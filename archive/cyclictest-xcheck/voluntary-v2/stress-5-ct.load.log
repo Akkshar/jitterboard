@@ -1,0 +1,11 @@
+stress-ng: info:  [1303] setting to a 1 min, 25 secs run per stressor
+stress-ng: info:  [1303] dispatching hogs: 4 cpu, 2 vm, 1 sock
+stress-ng: info:  [1305] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1306] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1308] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1307] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1303] skipped: 0
+stress-ng: info:  [1303] passed: 7: cpu (4) vm (2) sock (1)
+stress-ng: info:  [1303] failed: 0
+stress-ng: info:  [1303] metrics untrustworthy: 0
+stress-ng: info:  [1303] successful run completed in 1 min, 25.13 secs

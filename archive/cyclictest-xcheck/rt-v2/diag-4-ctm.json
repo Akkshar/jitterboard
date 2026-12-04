@@ -1,0 +1,97 @@
+{
+  "file_version": 1,
+  "cmdline:": "cyclictest -m -S -p 99 -i 200 -h 20000 -q --mainaffinity=3 -D 60 --json=results/rt-v2/diag-4-ctm.json",
+  "rt_test_version:": "2.50",
+  "start_time": "Fri, 04 Dec 2026 15:21:58 +0000",
+  "end_time": "Fri, 04 Dec 2026 15:22:58 +0000",
+  "return_code": 0,
+  "sysinfo": {
+    "sysname": "Linux",
+    "release": "6.12.105-rt-v2+",
+    "version": "#4 SMP PREEMPT_RT Thu Oct  8 19:46:28 UTC 2026",
+    "machine": "aarch64",
+    "realtime": 0
+  },
+  "num_threads": 4,
+  "resolution_in_ns": 0,
+  "thread": {
+    "0": {
+      "histogram": {
+        "1": 111,
+        "2": 297441,
+        "3": 2380,
+        "4": 18,
+        "5": 25,
+        "6": 14,
+        "7": 5,
+        "8": 3,
+        "9": 2,
+        "11": 1
+      },
+      "cycles": 300000,
+      "min": 1,
+      "max": 11,
+      "avg": 2.01,
+      "cpu": 0,
+      "node": -1
+    },
+    "1": {
+      "histogram": {
+        "1": 117,
+        "2": 296910,
+        "3": 2878,
+        "4": 32,
+        "5": 19,
+        "6": 8,
+        "7": 12,
+        "8": 7,
+        "9": 3,
+        "10": 1,
+        "11": 1,
+        "13": 2
+      },
+      "cycles": 299990,
+      "min": 1,
+      "max": 13,
+      "avg": 2.01,
+      "cpu": 1,
+      "node": -1
+    },
+    "2": {
+      "histogram": {
+        "1": 112,
+        "2": 294281,
+        "3": 5498,
+        "4": 25,
+        "5": 23,
+        "6": 8,
+        "7": 5,
+        "8": 7,
+        "9": 2,
+        "13": 1
+      },
+      "cycles": 299962,
+      "min": 1,
+      "max": 13,
+      "avg": 2.02,
+      "cpu": 2,
+      "node": -1
+    },
+    "3": {
+      "histogram": {
+        "1": 111,
+        "2": 298284,
+        "3": 1504,
+        "4": 23,
+        "5": 9,
+        "6": 2
+      },
+      "cycles": 299933,
+      "min": 1,
+      "max": 6,
+      "avg": 2.00,
+      "cpu": 3,
+      "node": -1
+    }
+  }
+}

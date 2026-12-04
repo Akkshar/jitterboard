@@ -1,0 +1,16 @@
+note: kernel log lines up to level 3 (err) go to the serial console ttyAMA10 at 115200 baud.
+      Without PREEMPT_RT each one holds a CPU with interrupts off while it is sent:
+      about 87 us per character, 7.1 ms for an 80-character line.
+      `dmesg -n 3` keeps error lines off the console.
+jitterprobe: 4 CPU(s) [0, 1, 2, 3], 200 us period, SCHED_FIFO 99, load none, 75 s
+
+  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)
+    0    374801      1.4      2      3       5       9   7150.4
+    1    375151      1.5      2      3       4      11     54.3
+    2    373404      1.4      2      3       4    7074   7168.0
+    3    375151      1.4      2      3       4       7     36.0
+  all   1498507      1.4      2      3       4      10   7168.0
+
+  none or voluntary on 6.12.105-voluntary-v2+  ->  results/voluntary-v2/wifi-jp.json
+  kernel log: 60 line(s) during the run, 60 of them sent to ttyAMA10
+    most often (60x, about 7.1 ms with interrupts off each): brcmfmac: brcmf_set_channel: set chanspec 0xd022 fail, reason -52

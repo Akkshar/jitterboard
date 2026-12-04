@@ -1,0 +1,1 @@
+{"tag":"diag-4-ctm","rc":0,"options":"--mainaffinity=3","note":"cyclictest cross-check: diag, run 4 (ctm)","temp_c_start":45.2,"temp_c_end":46.9,"pi_throttled_start":"0x0","pi_throttled_end":"0x0","kernel_log_lines":0,"brcmf_lines":0}

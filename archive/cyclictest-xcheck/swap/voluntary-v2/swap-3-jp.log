@@ -1,0 +1,14 @@
+note: kernel log lines up to level 3 (err) go to the serial console ttyAMA10 at 115200 baud.
+      Without PREEMPT_RT each one holds a CPU with interrupts off while it is sent:
+      about 87 us per character, 7.1 ms for an 80-character line.
+      `dmesg -n 3` keeps error lines off the console.
+jitterprobe: 4 CPU(s) [0, 1, 2, 3], 200 us period, SCHED_FIFO 99, load external, 60 s
+
+  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)
+    0    300071      0.9      9     44     199     343    614.7
+    1    300060      0.9      8     45     200     369    473.7
+    2    299824      0.9      8     61     227     386    535.8
+    3    299502      0.9     11     70     275     414    848.7
+  all   1199457      0.9      9     54     228     385    848.7
+
+  none or voluntary on 6.12.105-voluntary-v2+  ->  results-swap/voluntary-v2/swap-3-jp.json

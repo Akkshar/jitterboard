@@ -1,0 +1,97 @@
+{
+  "file_version": 1,
+  "cmdline:": "cyclictest -m -S -p 99 -i 200 -h 20000 -q -D 60 --json=results/preempt-v2/idle-5-ct.json",
+  "rt_test_version:": "2.50",
+  "start_time": "Fri, 04 Dec 2026 15:35:11 +0000",
+  "end_time": "Fri, 04 Dec 2026 15:36:11 +0000",
+  "return_code": 0,
+  "sysinfo": {
+    "sysname": "Linux",
+    "release": "6.12.105-preempt-v2+",
+    "version": "#5 SMP PREEMPT Thu Oct  8 19:56:39 UTC 2026",
+    "machine": "aarch64",
+    "realtime": 0
+  },
+  "num_threads": 4,
+  "resolution_in_ns": 0,
+  "thread": {
+    "0": {
+      "histogram": {
+        "1": 114,
+        "2": 296567,
+        "3": 3227,
+        "4": 27,
+        "5": 21,
+        "6": 13,
+        "7": 11,
+        "8": 7,
+        "9": 8,
+        "10": 4,
+        "11": 1
+      },
+      "cycles": 300000,
+      "min": 1,
+      "max": 11,
+      "avg": 2.01,
+      "cpu": 0,
+      "node": -1
+    },
+    "1": {
+      "histogram": {
+        "1": 111,
+        "2": 292677,
+        "3": 7116,
+        "4": 20,
+        "5": 14,
+        "6": 13,
+        "7": 5,
+        "8": 9,
+        "9": 7,
+        "10": 1,
+        "11": 1,
+        "14": 1
+      },
+      "cycles": 299975,
+      "min": 1,
+      "max": 14,
+      "avg": 2.02,
+      "cpu": 1,
+      "node": -1
+    },
+    "2": {
+      "histogram": {
+        "1": 105,
+        "2": 295629,
+        "3": 4130,
+        "4": 63,
+        "5": 6,
+        "6": 3,
+        "7": 1,
+        "8": 1
+      },
+      "cycles": 299938,
+      "min": 1,
+      "max": 8,
+      "avg": 2.01,
+      "cpu": 2,
+      "node": -1
+    },
+    "3": {
+      "histogram": {
+        "1": 108,
+        "2": 295890,
+        "3": 3625,
+        "4": 286,
+        "5": 9,
+        "6": 4,
+        "7": 2
+      },
+      "cycles": 299924,
+      "min": 1,
+      "max": 7,
+      "avg": 2.01,
+      "cpu": 3,
+      "node": -1
+    }
+  }
+}

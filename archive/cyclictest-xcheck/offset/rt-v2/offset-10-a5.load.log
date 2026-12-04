@@ -1,0 +1,11 @@
+stress-ng: info:  [1908] setting to a 1 min, 25 secs run per stressor
+stress-ng: info:  [1908] dispatching hogs: 4 cpu, 2 vm, 1 sock
+stress-ng: info:  [1910] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1911] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1913] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1912] cpu: for stable load results, select a specific cpu stress method with --cpu-method other than 'all'
+stress-ng: info:  [1908] skipped: 0
+stress-ng: info:  [1908] passed: 7: cpu (4) vm (2) sock (1)
+stress-ng: info:  [1908] failed: 0
+stress-ng: info:  [1908] metrics untrustworthy: 0
+stress-ng: info:  [1908] successful run completed in 1 min, 25.35 secs

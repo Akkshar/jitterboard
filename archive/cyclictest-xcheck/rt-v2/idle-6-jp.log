@@ -1,0 +1,10 @@
+jitterprobe: 4 CPU(s) [0, 1, 2, 3], 200 us period, SCHED_FIFO 99, load none, 60 s
+
+  CPU   samples      min    p50    p99   p99.9  p99.99      max  (us)
+    0    300166      1.6      2      2       3       3     10.7
+    1    300166      1.6      2      2       3       3      8.9
+    2    300166      1.6      2      2       2       4      8.7
+    3    300166      1.6      2      2       3       4      8.9
+  all   1200664      1.6      2      2       3       3     10.7
+
+  PREEMPT_RT on 6.12.105-rt-v2+  ->  results/rt-v2/idle-6-jp.json

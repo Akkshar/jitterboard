@@ -1,0 +1,13 @@
+# /dev/cpu_dma_latency set to 0us
+# Histogram
+# Total: 000299713 000299659 000299642 000298884
+# Min Latencies: 00001 00001 00001 00001
+# Avg Latencies: 00014 00012 00013 00017
+# Max Latencies: 00482 01325 00535 00554
+# Histogram Overflows: 00000 00000 00000 00000
+# Histogram Overflow at cycle number:
+# Thread 0:
+# Thread 1:
+# Thread 2:
+# Thread 3:
+
