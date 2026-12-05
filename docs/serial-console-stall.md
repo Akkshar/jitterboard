@@ -317,6 +317,26 @@ the lines out of the log. The firmware refused the same 60 requests, but
 nothing reached the console, so the stalls went too. Wi-Fi reconnected
 normally after every run, with either patch.
 
+A Raspberry Pi kernel maintainer reviewed both patches on the issue and
+pointed out a second early return of the same kind. When the wireless core
+passes the world domain "00" and the firmware already holds a valid country,
+the Raspberry Pi notifier returns early too, again without applying the
+list. His suggestion sends both early returns to one place that applies it.
+I folded that into patch B and repeated the trigger, once as before and once
+after `iw reg set 00`:
+
+| brcmfmac | Trigger | Refused by the firmware | Error lines | Stalls over 1 ms | Worst wake-up |
+|---|---|---|---|---|---|
+| stock | natural | 60 | 60 | 60 | 7,175.1 µs |
+| patch B, revised | natural | 0 | 0 | 0 | 50.9 µs |
+| stock | after `iw reg set 00` | 66 | 66 | 66 | 7,170.6 µs |
+| patch B, first version | after `iw reg set 00` | 66 | 66 | 66 | 7,174.6 µs |
+| patch B, revised | after `iw reg set 00` | 0 | 0 | 0 | 51.7 µs |
+
+With "00" set, the firmware also refuses 2.4 GHz channel 14, which the world
+domain allows. The first version of patch B didn't help there; the revised
+one does.
+
 The patches, the runs and the probe setup are in
 [`archive/printk-console/fix/`](../archive/printk-console/fix/README.md).
 Both apply unchanged to `rpi-6.18.y`, the current Raspberry Pi branch, and

@@ -1,8 +1,11 @@
 #!/bin/sh
 # A/B test of the brcmfmac patches for raspberrypi/linux#6049, on a non-RT kernel.
-#   sudo sh run.sh TAG stock|A|B    reload brcmfmac (stock, or A/B from updates/),
+#   sudo sh run.sh TAG stock|A|B|C [reg00]
+#                                   reload brcmfmac (stock, or A/B/C from updates/),
 #                                   connect, then the natural trigger: disconnect
-#                                   and scan every 10.8 s for 60 s under jitterprobe
+#                                   and scan every 10.8 s for 60 s under jitterprobe.
+#                                   reg00: set the world domain ("iw reg set 00")
+#                                   after connecting, and IN again at the end
 #   sudo sh run.sh cleanup          remove the patched module, reload stock, reconnect
 #   sudo sh run.sh selftest         check the trace probes on the running module
 #   sudo sh run.sh install          put B.ko in updates/ so the next boot loads it
@@ -90,7 +93,7 @@ cleanup)
   exit 0 ;;
 esac
 
-TAG=$1; MOD=$2
+TAG=$1; MOD=$2; SCEN=${3:-}
 load "$MOD"
 if [ "$MOD" = asis ]; then
   i=0; until iw dev wlan0 link 2>/dev/null | grep -q '^Connected' || [ $i -ge 90 ]; do sleep 2; i=$((i+2)); done
@@ -98,10 +101,14 @@ else
   connect
 fi
 echo "$TAG printk=$(cat /proc/sys/kernel/printk | tr '\t' ' ') console=$(cat /proc/consoles | awk '{print $1}' | tr '\n' ' ')"
-echo "$TAG before: $(link); enabled of the ten: [$(enabled)]"
+echo "$TAG before: $(link); enabled of the ten: [$(enabled)]; $(iw reg get | grep -m1 country)"
 n() { dmesg | grep -c brcmf_set_channel; }
 a=$(n)
 probe_on
+if [ "$SCEN" = reg00 ]; then
+  iw reg set 00; sleep 3
+  echo "$TAG after iw reg set 00: $(link); enabled of the ten: [$(enabled)]; $(iw reg get | grep -m1 country)"
+fi
 wpa_cli -i wlan0 disconnect > /dev/null
 sleep 3
 $JP --duration 60 --hist-max 20000 \
@@ -113,8 +120,9 @@ wait $P
 after=$(enabled)
 echo 0 > $T/events/brcmfix/enable; cp $T/trace "$D/$TAG.trace"
 b=$(n)
+[ "$SCEN" = reg00 ] && { iw reg set IN; sleep 2; }
 wpa_cli -i wlan0 reconnect > /dev/null
 i=0; until iw dev wlan0 link 2>/dev/null | grep -q '^Connected' || [ $i -ge 60 ]; do sleep 2; i=$((i+2)); done
-echo "$TAG RESULT module=$MOD error_lines=$((b-a)) refused_chanspec=$(refused "$D/$TAG.trace") setup_wiphybands=$(grep -c ' bands: ' "$D/$TAG.trace") enabled_after=[$after] reconnect=[$(link)]"
+echo "$TAG RESULT module=$MOD scenario=${SCEN:-natural} error_lines=$((b-a)) refused_chanspec=$(refused "$D/$TAG.trace") setup_wiphybands=$(grep -c ' bands: ' "$D/$TAG.trace") enabled_after=[$after] reconnect=[$(link)]"
 probe_off
 [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER" "$D"

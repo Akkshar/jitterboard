@@ -5,15 +5,19 @@ Subject: [PATCH 1/2] wifi: brcmfmac: re-apply firmware channels when the
  country is unchanged
 
 brcmf_cfg80211_reg_notifier() calls brcmf_setup_wiphybands() only after
-it has set a new country in the firmware. When the country is already
-set, brcmf_translate_country_code() returns -EAGAIN and the notifier
-returns early.
+it has set a new country in the firmware. It returns early in two other
+cases: when the country is already set (brcmf_translate_country_code()
+returns -EAGAIN), and when cfg80211 passes the world domain "00" while
+the firmware already holds a valid country code or there is no saved one
+to substitute.
 
-By then cfg80211 has rebuilt the channel flags from its regulatory
-rules, which re-enables the channels brcmf_construct_chaninfo() had
-disabled because the firmware does not support them. That happens on
-every connection to an AP whose country IE matches the current country,
-and again on the regulatory restore after a disconnect.
+In both cases cfg80211 has just rebuilt the channel flags from its
+regulatory rules, which re-enables the channels brcmf_construct_chaninfo()
+had disabled because the firmware does not support them. The first case
+happens on every connection to an AP whose country IE matches the current
+country, and again on the regulatory restore after a disconnect. The
+second happens when the world domain is set, for example with
+"iw reg set 00".
 
 On a Raspberry Pi 5 (BCM4345/6, firmware 7.45.234, country IN), channels
 34, 38, 42, 46, 144, 149, 153, 157, 161 and 165 are disabled after the
@@ -21,47 +25,69 @@ driver loads and enabled from the first connection on. The survey dump
 only runs while disconnected, so nothing shows until the connection is
 lost. From then on, every scan's survey asks the firmware for all ten,
 the firmware refuses each one, and brcmf_set_channel() logs ten errors.
-On a kernel without PREEMPT_RT that prints errors to a serial console,
-each of those lines holds a CPU with interrupts off for about 7 ms at
-115200 baud.
+With the world domain set, 2.4 GHz channel 14 is refused as well. On a
+kernel without PREEMPT_RT that prints errors to a serial console, each
+of those lines holds a CPU with interrupts off for about 7 ms at 115200
+baud.
 
-Apply the firmware channel list again when the country is unchanged.
+Apply the firmware channel list again on both paths.
 
 Tested on rpi-6.12.y (6.12.105, PREEMPT_VOLUNTARY), connected, then
 disconnected and scanning every 10.8 s for a minute:
 
   stock:   the ten channels enabled after connecting; the firmware
            refused 60 chanspec iovars, 60 error lines, 60 wake-up
-           stalls over 1 ms (worst 7,170 us) with the console on
+           stalls over 1 ms (worst 7,175 us) with the console on
            ttyAMA10 at 115200 baud
   patched: the ten channels stayed disabled; no refusals, no error
-           lines, worst wake-up 53 us (51 us with the module loaded
-           at boot instead of reloaded)
+           lines, worst wake-up 51 us
+
+and the same after "iw reg set 00" once connected:
+
+  stock:   66 refusals, 66 error lines, 66 stalls over 1 ms (the ten
+           channels and channel 14), worst wake-up 7,171 us
+  patched: no refusals, no error lines, worst wake-up 52 us
 
 Link: https://github.com/raspberrypi/linux/issues/6049
 Link: https://bugs.launchpad.net/ubuntu/+source/linux-raspi/+bug/2063365
 ---
- .../wireless/broadcom/brcm80211/brcmfmac/cfg80211.c    | 10 ++++++++++
- 1 file changed, 10 insertions(+)
+ .../wireless/broadcom/brcm80211/brcmfmac/cfg80211.c  | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-index 84b175e..281f26b 100644
+index 84b175e..e4d5b04 100644
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -8476,6 +8476,16 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
+@@ -8458,7 +8458,7 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
+ 		if ((isupper(ccreq.country_abbrev[0]) &&
+ 		     isupper(ccreq.country_abbrev[1])) ||
+ 		    !saved_ccode[0])
+-			return;
++			goto reapply_channel_list;
+ 		alpha2 = saved_ccode;
+ 		pr_debug("brcmfmac: substituting saved ccode %c%c\n",
+ 			 alpha2[0], alpha2[1]);
+@@ -8476,6 +8476,10 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
  		  alpha2[0], alpha2[1]);
  
  	err = brcmf_translate_country_code(ifp->drvr, alpha2, &ccreq);
 +	if (err == -EAGAIN) {
-+		/* Same country, but cfg80211 has just rebuilt the channel
-+		 * flags from its regulatory rules (country IE on connect,
-+		 * restore after disconnect), re-enabling channels the
-+		 * firmware does not support. Apply the firmware's channel
-+		 * list again.
-+		 */
-+		brcmf_setup_wiphybands(cfg);
-+		return;
++		/* Same country */
++		goto reapply_channel_list;
 +	}
  	if (err)
  		return;
+ 
+@@ -8484,6 +8488,12 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
+ 		bphy_err(drvr, "Firmware rejected country setting\n");
+ 		return;
+ 	}
++
++reapply_channel_list:
++	/* cfg80211 has just rebuilt the channel flags from its regulatory rules
++	 * (country IE on connect, restore after disconnect), re-enabling channels
++	 * the firmware does not support. Apply the firmware's channel list again.
++	 */
+ 	brcmf_setup_wiphybands(cfg);
+ }
  
