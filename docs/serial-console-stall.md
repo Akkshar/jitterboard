@@ -342,5 +342,7 @@ The patches, the runs and the probe setup are in
 Both apply unchanged to `rpi-6.18.y`, the current Raspberry Pi branch, and
 patch B applies to mainline with one identifier changed. I've [posted the
 cause and the patch on the issue](https://github.com/raspberrypi/linux/issues/6049#issuecomment-7390548335),
-with two corrections to my first comment. Neither patch has been submitted
-as a pull request yet.
+with two corrections to my first comment. The revised series, with patch A
+as an optional second commit, is
+[raspberrypi/linux#7824](https://github.com/raspberrypi/linux/pull/7824),
+against `rpi-6.18.y`.
