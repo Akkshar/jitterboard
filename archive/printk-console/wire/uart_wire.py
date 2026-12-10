@@ -2,15 +2,16 @@
 period, gaps between characters, wire time per line against its length, and (when
 the lines carry printk timestamps) the analyser's clock against the Pi's.
 
-usage: python uart_wire.py CAPTURE.vcd [CHANNEL]
-CHANNEL defaults to the channel with the most level changes.
+usage: python uart_wire.py CAPTURE.vcd [CHANNEL] [--baud NOMINAL]
+CHANNEL defaults to the channel with the most level changes; NOMINAL to 115200.
 """
 import bisect
 import re
 import statistics as st
 import sys
 
-NOMINAL_T = 1 / 115200
+NOMINAL_BAUD = 115200
+NOMINAL_T = 1 / NOMINAL_BAUD
 LINE_GAP_S = 2e-3  # idle longer than this ends a line
 UNITS = {"s": 1, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}
 
@@ -85,7 +86,9 @@ def decode(ch):
     return chars
 
 
-def main(path, chan=None):
+def main(path, chan=None, baud=115200):
+    global NOMINAL_BAUD, NOMINAL_T
+    NOMINAL_BAUD, NOMINAL_T = baud, 1 / baud
     edges = {c: changes(s) for c, s in parse_vcd(path).items()}
     if chan is None:
         chan = max(edges, key=lambda c: len(edges[c]))
@@ -114,7 +117,7 @@ def main(path, chan=None):
     print(f"characters: {len(chars)} in {len(lines)} lines, "
           f"stop-bit errors {sum(1 for c in chars if not c[3])}")
     print(f"bit time: {bit * 1e6:.4f} us = {1 / bit:,.0f} baud "
-          f"({(1 / bit / 115200 - 1) * 100:+.3f} % against 115200), from {n_edges} edges")
+          f"({(1 / bit / NOMINAL_BAUD - 1) * 100:+.3f} % against {NOMINAL_BAUD}), from {n_edges} edges")
     print(f"character period, start bit to start bit: median {st.median(periods) * 1e6:.3f} us "
           f"= {st.median(periods) / bit:.3f} bits, range {periods[0] * 1e6:.2f}-{periods[-1] * 1e6:.2f} us, "
           f"longer than 10.5 bits: {sum(1 for p in periods if p > 10.5 * bit)}")
@@ -132,7 +135,7 @@ def main(path, chan=None):
         print(f"{n:4d}  {len(ln):5d}  {dur * 1e3:7.3f}  {dur / len(ln) * 1e6:8.3f}  {shown}")
     s, c, r2, se = fit([r[0] for r in rows], [r[1] for r in rows])
     print(f"\nwire time = {s * 1e6:.3f} us/char (+/- {se * 1e6:.3f}) x chars + {c * 1e6:.1f} us, "
-          f"R^2 {r2:.6f}; 115200 8N1 = 86.806 us/char")
+          f"R^2 {r2:.6f}; {NOMINAL_BAUD} 8N1 = {10e6 / NOMINAL_BAUD:.3f} us/char")
 
     # Analyser clock against the Pi's: printk timestamps vs the lines' start edges.
     pts = []
@@ -140,12 +143,22 @@ def main(path, chan=None):
         m = re.match(rb"\[\s*(\d+\.\d+)\]", text)
         if m:
             pts.append((float(m.group(1)), t))
-    if len(pts) >= 3:
+    ppm = ppm_se = None
+    if len(pts) >= 3 and len({p for p, _ in pts}) > 1:
         b, _, _, se = fit([p for p, _ in pts], [a for _, a in pts])
+        ppm, ppm_se = (b - 1) * 1e6, se * 1e6
         print(f"analyser vs Pi clock, {len(pts)} printk timestamps over "
               f"{pts[-1][0] - pts[0][0]:.1f} s: {(b - 1) * 1e6:+.0f} +/- {se * 1e6:.0f} ppm "
               f"(console output lags its timestamp by a varying amount)")
 
+    return {"bit": bit, "ppm": ppm, "ppm_se": ppm_se, "rows": rows, "chars": len(chars)}
+
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    args = sys.argv[1:]
+    baud = 115200
+    if "--baud" in args:
+        i = args.index("--baud")
+        baud = int(args[i + 1])
+        del args[i:i + 2]
+    main(args[0], args[1] if len(args) > 1 else None, baud)

@@ -29,6 +29,9 @@ Raspberry Pi 5, 6.12.105 (three preemption models), `console=ttyAMA10,115200`,
 - `wire/`: the UART's transmit line on a logic analyser during the same
   sweep (2026-12-10). The UART runs 0.5% slow, 87.281 µs per character, which
   is why the sweep's slope is not 86.8 µs. See [wire/README.md](wire/README.md).
+- `baud/`: the same runs and wire captures at six console rates, 115200 to
+  2000000, on the PREEMPT kernel. The stall shrinks with the wire time, and
+  every rate runs off the same 44.000 MHz clock. See [baud/README.md](baud/README.md).
 
 `node analyse.mjs` prints the summary table and the line-length fit;
 `node analyse.mjs wifi` the Wi-Fi runs. The run label in each file says what

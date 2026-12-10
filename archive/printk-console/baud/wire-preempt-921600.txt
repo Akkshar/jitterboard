@@ -1,0 +1,29 @@
+raw/wire-preempt-921600.vcd: channel D7, 11325 level changes
+characters: 2322 in 19 lines, stop-bit errors 0
+bit time: 1.0911 us = 916,539 baud (-0.549 % against 921600), from 3340 edges
+character period, start bit to start bit: median 10.917 us = 10.006 bits, range 10.83-11.00 us, longer than 10.5 bits: 0
+mean gap after the stop bit: -0.000 us
+
+line  chars  wire ms   us/char  text
+   0     43    0.469    10.911  tty-direct len=040 yyyyyyyyyyyyyyyyyyyyy\r\r\n
+   1    203    2.215    10.910  tty-direct len=200 yyyyyyyyyyyyyyyyyyyyy...yyyyyyyyy\r\r\n
+   2     43    0.469    10.911  tty-direct len=040 yyyyyyyyyyyyyyyyyyyyy\r\r\n
+   3    203    2.215    10.910  tty-direct len=200 yyyyyyyyyyyyyyyyyyyyy...yyyyyyyyy\r\r\n
+   4     42    0.458    10.911  [  561.895260] jp-printk len=025 xxxxxxx\r\n
+   5     42    0.458    10.911  [  561.996587] jp-printk len=025 xxxxxxx\r\n
+   6     42    0.458    10.911  [  562.097817] jp-printk len=025 xxxxxxx\r\n
+   7     82    0.895    10.910  [  562.199417] jp-printk len=065 xxxxxxx...xxxxxxxxxxx\r\n
+   8     82    0.895    10.910  [  562.301094] jp-printk len=065 xxxxxxx...xxxxxxxxxxx\r\n
+   9     82    0.895    10.910  [  562.402705] jp-printk len=065 xxxxxxx...xxxxxxxxxxx\r\n
+  10    122    1.331    10.910  [  562.504813] jp-printk len=105 xxxxxxx...xxxxxxxxxxx\r\n
+  11    122    1.331    10.910  [  562.606889] jp-printk len=105 xxxxxxx...xxxxxxxxxxx\r\n
+  12    122    1.331    10.910  [  562.708929] jp-printk len=105 xxxxxxx...xxxxxxxxxxx\r\n
+  13    162    1.767    10.910  [  562.811660] jp-printk len=145 xxxxxxx...xxxxxxxxxxx\r\n
+  14    162    1.767    10.910  [  562.914150] jp-printk len=145 xxxxxxx...xxxxxxxxxxx\r\n
+  15    162    1.767    10.910  [  563.016632] jp-printk len=145 xxxxxxx...xxxxxxxxxxx\r\n
+  16    202    2.204    10.910  [  563.119963] jp-printk len=185 xxxxxxx...xxxxxxxxxxx\r\n
+  17    202    2.204    10.910  [  563.222899] jp-printk len=185 xxxxxxx...xxxxxxxxxxx\r\n
+  18    202    2.204    10.910  [  563.325838] jp-printk len=185 xxxxxxx...xxxxxxxxxxx\r\n
+
+wire time = 10.910 us/char (+/- 0.000) x chars + 0.0 us, R^2 1.000000; 921600 8N1 = 10.851 us/char
+analyser vs Pi clock, 15 printk timestamps over 1.4 s: +78 +/- 1 ppm (console output lags its timestamp by a varying amount)

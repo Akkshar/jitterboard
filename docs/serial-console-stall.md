@@ -265,8 +265,9 @@ device tree, that the UART's clock runs at 44,236,800 Hz. That is exactly
 384 × 115200, so the kernel sets the divider to 24 (with 16× oversampling)
 and believes it is sending 115200 baud. But 384 times the measured rate is
 44.00 MHz. The clock really feeding the UART looks like 44 MHz, not
-44.2368 MHz. That's an inference from the wire; I haven't read the clock or
-the divider registers directly. Serial links tolerate a few percent, so
+44.2368 MHz. I haven't read the clock or the divider registers directly,
+but six console rates with six different dividers all point to the same
+44.000 MHz (section 6c). Serial links tolerate a few percent, so
 nobody notices 0.5%. You only see it if you time the console.
 
 The rest of the gap, 87.28 against the sweep's 87.4, is the medians. A
@@ -279,6 +280,55 @@ whole stall. The five worst cases fit **87.284 µs per character + 20 µs**:
 the wire, plus 20 µs of fixed cost around each line.
 
 Data, the Pi-side script and the decoder are in `archive/printk-console/wire/`.
+
+## 6c. A faster console
+
+If the stall is one line's time on the wire, a faster console should shrink
+it in proportion. Back on the full PREEMPT kernel, I set the console's rate
+at runtime with `stty -F /dev/ttyAMA10 <rate>`. That sets the same UART
+divider a `console=ttyAMA10,<rate>` boot option would, and the next reboot
+puts it back. At each rate I repeated section 4's runs at four line
+lengths (one minute, 50 lines each) and captured the wire at 12 MHz.
+
+| Console rate | Divider (×16) | On the wire | One character | The 82-character line: worst stall |
+|---|---|---|---|---|
+| 115,200 | 24 | 114,583 baud (−0.535%) | 87.27 µs | **7.19 ms** |
+| 230,400 | 12 | 229,161 (−0.538%) | 43.64 µs | 3.59 ms |
+| 460,800 | 6 | 458,344 (−0.533%) | 21.82 µs | 1.81 ms |
+| 921,600 | 3 | 916,611 (−0.541%) | 10.91 µs | 0.91 ms |
+| 1,000,000 | 2 + 49/64 | 994,307 (−0.569%) | 10.06 µs | 0.80 ms |
+| 2,000,000 | 1 + 24/64 | 2,000,059 (+0.003%) | 5.00 µs | **0.40 ms** |
+
+The stall shrinks exactly as the wire does. At every rate and every
+length, a run's worst wake-up is the line's wire time plus about 15 µs
+(between −30 and +31 µs over the 24 runs). Every line still costs a stall:
+50 lines gave 50 stalls in 23 of the 24 runs. In the other, at 2,000,000
+baud, a 42-character line holds the CPU for about one of the probe's
+200 µs periods, and two of the 50 fell between its deadlines.
+
+The divider explains the clock error. The kernel divides what it believes
+is a 44,236,800 Hz clock. At the four standard rates the divider is a whole
+number, and all four run about 0.535% slow: one 44.000 MHz clock (the six rates
+give 43.997–44.001 MHz once the analyser is put on the Pi's time, which
+the printk timestamps in each capture allow). At 1,000,000 the divider's
+fraction (in 1/64 steps) adds its own −0.03%. At 2,000,000 it rounds up by
++0.54%, which happens to cancel the clock error.
+
+So a faster console helps in proportion and no more. At 921,600, the
+fastest of the usual rates, the brcmfmac line still holds a CPU for
+0.9 ms with interrupts off. At 2,000,000 it's 0.4 ms. On a non-RT kernel
+that's still far beyond a 200 µs control loop's budget. Section 7's
+other fixes stand.
+
+One thing to watch when you plug a lead into a live serial console: doing
+it sent the Pi a serial break and a stray byte, and the kernel answered
+with two `sysrq: HELP` lines. Ubuntu's default `kernel.sysrq = 176` lets the
+serial console sync, remount read-only, reboot and power off. So the wrong
+stray byte would have rebooted the board. Plug in with the board off, or
+set `kernel.sysrq` to 0 while you do it.
+
+Data: `archive/printk-console/baud/` (24 runs, six wire summaries, and the
+two scripts that make the tables).
 
 ## 7. What changes
 
@@ -300,7 +350,8 @@ Data, the Pi-side script and the decoder are in `archive/printk-console/wire/`.
   (`loglevel=3` on the kernel command line, or `dmesg -n 3` after boot;
   `quiet` is not enough, since it still prints errors), or drop the serial
   console when you don't need it. A faster baud rate shrinks the stall in
-  proportion but doesn't remove it.
+  proportion but doesn't remove it: the 82-character line still costs
+  0.9 ms at 921,600 baud and 0.4 ms at 2,000,000 (section 6c).
 - **Or stop the driver from asking.** `brcmfmac.feature_disable=0x200000`
   turns off only the survey dump (feature bit 21, DUMP_OBSS, on 6.12
   kernels), the code path that asks for the refused channels. I reloaded
