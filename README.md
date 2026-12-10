@@ -33,8 +33,9 @@ one CPU for ~7.2 ms about 55 times a minute; 37 other boots never did. The
 Pi's Wi-Fi had lost its access point, and while it searched, the brcmfmac
 driver logged 10 error lines per scan. The kernel console is the Pi's
 115200-baud debug UART, and on a non-RT kernel each line goes out there
-with interrupts off: 82 characters × 86.8 µs = 7.1 ms. A line-length sweep
-reproduces it to within 1% (87.4 µs per character, R² = 1.00000), the real
+with interrupts off: 82 characters × 87.3 µs = 7.2 ms (the UART actually
+runs 0.5% slow, at about 114,600 baud, measured on the wire). A line-length
+sweep reproduces it (87.28 µs per character, R² = 1.00000), the real
 Wi-Fi trigger reproduces it on demand, and it vanishes with PREEMPT_RT or
 with error lines kept off the console. The driver bug behind the lines is
 an early return in brcmfmac's regulatory callback. A ten-line patch

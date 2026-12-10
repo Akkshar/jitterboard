@@ -1,0 +1,29 @@
+raw/uart-rt-v2.vcd: channel D7, 11491 level changes
+characters: 2337 in 19 lines, stop-bit errors 0
+bit time: 8.7281 us = 114,572 baud (-0.545 % against 115200), from 3408 edges
+character period, start bit to start bit: median 87.250 us = 9.996 bits, range 87.25-87.50 us, longer than 10.5 bits: 0
+mean gap after the stop bit: -0.000 us
+
+line  chars  wire ms   us/char  text
+   0     43    3.753    87.280  tty-direct len=040 yyyyyyyyyyyyyyyyyyyyy\r\r\n
+   1    203   17.718    87.281  tty-direct len=200 yyyyyyyyyyyyyyyyyyyyy...yyyyyyyyy\r\r\n
+   2     43    3.753    87.280  tty-direct len=040 yyyyyyyyyyyyyyyyyyyyy\r\r\n
+   3    203   17.718    87.281  tty-direct len=200 yyyyyyyyyyyyyyyyyyyyy...yyyyyyyyy\r\r\n
+   4     43    3.753    87.286  [419567.196372] jp-printk len=025 xxxxxxx\r\n
+   5     43    3.753    87.280  [419567.697457] jp-printk len=025 xxxxxxx\r\n
+   6     43    3.753    87.280  [419568.198503] jp-printk len=025 xxxxxxx\r\n
+   7     83    7.245    87.284  [419568.699835] jp-printk len=065 xxxxxx...xxxxxxxxxxx\r\n
+   8     83    7.244    87.280  [419569.200813] jp-printk len=065 xxxxxx...xxxxxxxxxxx\r\n
+   9     83    7.244    87.280  [419569.701754] jp-printk len=065 xxxxxx...xxxxxxxxxxx\r\n
+  10    123   10.736    87.281  [419570.203259] jp-printk len=105 xxxxxx...xxxxxxxxxxx\r\n
+  11    123   10.736    87.281  [419570.704233] jp-printk len=105 xxxxxx...xxxxxxxxxxx\r\n
+  12    123   10.736    87.281  [419571.205167] jp-printk len=105 xxxxxx...xxxxxxxxxxx\r\n
+  13    163   14.227    87.281  [419571.706792] jp-printk len=145 xxxxxx...xxxxxxxxxxx\r\n
+  14    163   14.227    87.282  [419572.207754] jp-printk len=145 xxxxxx...xxxxxxxxxxx\r\n
+  15    163   14.227    87.281  [419572.708685] jp-printk len=145 xxxxxx...xxxxxxxxxxx\r\n
+  16    203   17.718    87.281  [419573.210457] jp-printk len=185 xxxxxx...xxxxxxxxxxx\r\n
+  17    203   17.718    87.281  [419573.711423] jp-printk len=185 xxxxxx...xxxxxxxxxxx\r\n
+  18    203   17.718    87.281  [419574.212355] jp-printk len=185 xxxxxx...xxxxxxxxxxx\r\n
+
+wire time = 87.281 us/char (+/- 0.000) x chars + 0.0 us, R^2 1.000000; 115200 8N1 = 86.806 us/char
+analyser vs Pi clock, 15 printk timestamps over 7.0 s: +181 +/- 124 ppm (console output lags its timestamp by a varying amount)

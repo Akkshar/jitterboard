@@ -46,12 +46,13 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
 
 console.table(rows.map(({ file, ...x }) => ({ run: file.replace(/\.json$/, ''), ...x })));
 
-// Least-squares fit of the median stall against characters on the wire,
-// over the PREEMPT line-length sweep (the runs that printed to the console).
-const pts = rows
-  .filter((r) => r.file.startsWith('preempt-') && r.len && r.over_1ms >= 25)
-  .map((r) => [r.wire, r.p50_us]);
-if (pts.length >= 2) {
+// Least-squares fits of the stall against characters on the wire, over the
+// PREEMPT line-length sweep (the runs that printed to the console). The median
+// depends on where the thread's deadline fell in the first 200 µs period of each
+// stall, so it scatters by tens of µs; the worst case is a deadline right at the
+// start, i.e. the whole stall. The wire itself was measured in wire/ (87.281 µs/char).
+const sweep = rows.filter((r) => r.file.startsWith('preempt-') && r.len && r.over_1ms >= 25);
+function fit(pts) {
   const n = pts.length;
   const sx = pts.reduce((a, [x]) => a + x, 0);
   const sy = pts.reduce((a, [, y]) => a + y, 0);
@@ -62,8 +63,14 @@ if (pts.length >= 2) {
   const my = sy / n;
   const ssr = pts.reduce((a, [x, y]) => a + (y - (icpt + slope * x)) ** 2, 0);
   const sst = pts.reduce((a, [, y]) => a + (y - my) ** 2, 0);
-  console.log(
-    `fit over ${n} runs: stall = ${slope.toFixed(2)} µs/char × chars ${icpt >= 0 ? '+' : '−'} ${Math.abs(icpt).toFixed(0)} µs` +
-      `   (R² = ${(1 - ssr / sst).toFixed(5)}; 115200 baud predicts ${CHAR_US.toFixed(2)} µs/char = ${((1e6 / slope) * 10).toFixed(0)} baud measured)`,
-  );
+  return { n, slope, icpt, r2: 1 - ssr / sst };
+}
+if (sweep.length >= 2) {
+  for (const [what, key] of [['median', 'p50_us'], ['worst case', 'max_us']]) {
+    const f = fit(sweep.map((r) => [r.wire, r[key]]));
+    console.log(
+      `fit of the ${what} over ${f.n} runs: stall = ${f.slope.toFixed(3)} µs/char × chars ${f.icpt >= 0 ? '+' : '−'} ${Math.abs(f.icpt).toFixed(0)} µs` +
+        `   (R² = ${f.r2.toFixed(5)}; 115200 baud predicts ${CHAR_US.toFixed(3)} µs/char)`,
+    );
+  }
 }

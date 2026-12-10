@@ -104,8 +104,11 @@ Full PREEMPT kernel, idle, one-minute runs, 1 µs histogram up to 20 ms:
 | 65 characters, console log level 3 | not sent | – | worst wake-up 66 µs | 50 → 0 |
 
 Every line produced exactly one stall, and each stall was as long as its line.
-A straight line through the five medians gives **87.4 µs per character**
-(R² = 1.00000), which is 114,400 baud, within 0.7% of the configured 115200.
+A straight line through the five medians gives 87.4 µs per character
+(R² = 1.00000), 0.7% more than the 86.8 µs that 115200 baud allows. Through
+the five worst cases it gives **87.28 µs per character**, and that one is
+right: the Pi's debug UART really runs about 0.5% slow, and the medians
+scatter by a few tens of µs (section 6b).
 The 65-character line reproduces the original ghost: 7.09 ms against the
 bad boot's 7.17 ms worst case. And when the same line is kept off the
 console (`dmesg -n 3`, so only levels 0–2 are printed there), it still goes
@@ -218,17 +221,64 @@ after the silence:   wpa_supplicant-366 [000] d.h1. 1861.410331: irq_handler_ent
 ```
 
 wpa_supplicant, inside the driver, handed one line to the console. CPU 0
-then logged nothing for 7,118.0 µs. That is 82 characters at 115200 baud
-(82 × 86.806 µs = 7,118.1 µs) to within a tenth of a microsecond. The
-first thing to happen once interrupts came back on was the overdue timer
-interrupt, which woke the probe's thread.
+then logged nothing until the timer interrupt 7,170 µs later: 82
+characters at the UART's real 87.28 µs each (7,157 µs, section 6b), plus
+13 µs. The first thing to happen once interrupts came back on was the
+overdue timer interrupt, which woke the probe's thread.
+
+The report's 7,118.0 µs is shorter because the catcher measures silence
+only from the thread's deadline, and the deadline came 52 µs after the
+console event. An earlier version of this page read 7,118.0 µs as "82
+characters at exactly 115200 baud (82 × 86.806 µs = 7,118.1 µs)". That
+match was a coincidence.
 
 Dropped onto the board's page, the same result file reads like this:
 
 ![The site's view of the traced run: a histogram whose worst case sits at 7.16 ms, and a stall report naming the brcmfmac line as 100% of the stall](img/stall-report.png)
 
-(The sweep's slope, 87.4 µs per character, is 0.7% steeper than this. I
-don't know why yet. The traced real line matches 115200 baud exactly.)
+## 6b. The missing 0.7%
+
+Section 4's slope came out 0.7% steeper than 115200 baud allows, and for a
+week I couldn't say why. Then a Raspberry Pi Debug Probe arrived. Its kit
+has a lead from the Pi's 3-pin UART socket to 0.1" pins, which put a logic
+analyser on the UART's transmit line (4 MHz sampling). While it recorded,
+the Pi sent the same `jp-printk` lines as section 4 through `/dev/kmsg`,
+three of each length, and four lines written straight to `/dev/ttyAMA10`.
+This was on the PREEMPT_RT kernel. The wire doesn't care which kernel sent
+the bytes.
+
+| 19 lines, 2,337 characters | Measured on the wire | At 115200 baud |
+|---|---|---|
+| one bit (fit over 3,408 edges) | 8.728 µs | 8.681 µs |
+| rate | 114,572 baud | 115,200 baud |
+| one character, start bit to next start bit | 87.25–87.50 µs, exactly 10 bits: no gaps | 86.81 µs |
+| wire time per character, fit across the line lengths | **87.281 µs** (R² = 1.000000) | 86.806 µs |
+
+So the UART itself is about 0.5% slow. The characters follow each other
+with no gaps, and console lines and direct writes run at the same rate.
+(The analyser's own crystal isn't perfect either. Timed against the Pi's
+printk timestamps it ran 181 ± 124 ppm fast, at most 0.02%, far too
+little to matter here.)
+
+Where would 0.5% come from? The bootloader tells the kernel, through the
+device tree, that the UART's clock runs at 44,236,800 Hz. That is exactly
+384 × 115200, so the kernel sets the divider to 24 (with 16× oversampling)
+and believes it is sending 115200 baud. But 384 times the measured rate is
+44.00 MHz. The clock really feeding the UART looks like 44 MHz, not
+44.2368 MHz. That's an inference from the wire; I haven't read the clock or
+the divider registers directly. Serial links tolerate a few percent, so
+nobody notices 0.5%. You only see it if you time the console.
+
+The rest of the gap, 87.28 against the sweep's 87.4, is the medians. A
+median is the stall minus how far into it the thread's deadline fell,
+somewhere in the first 200 µs period, so it scatters by tens of µs.
+Against 87.28 µs per character, the five medians sit 47 to 68 µs low,
+enough to tilt the fit by 0.12 µs per character. A run's worst case is the
+wake-up whose deadline fell right at the start of a stall, so it is the
+whole stall. The five worst cases fit **87.284 µs per character + 20 µs**:
+the wire, plus 20 µs of fixed cost around each line.
+
+Data, the Pi-side script and the decoder are in `archive/printk-console/wire/`.
 
 ## 7. What changes
 
@@ -265,7 +315,8 @@ don't know why yet. The traced real line matches 115200 baud exactly.)
   the 37 good ones. A phone's hotspot turned off.
 
 The raw results are in `archive/preempt-stall-hunt/` and
-`archive/printk-console/`, with the script that produces the table above.
+`archive/printk-console/`, with the script that produces the table above,
+and the UART capture is in `archive/printk-console/wire/`.
 
 ## 8. Fixing the driver
 

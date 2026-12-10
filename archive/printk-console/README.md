@@ -26,6 +26,9 @@ Raspberry Pi 5, 6.12.105 (three preemption models), `console=ttyAMA10,115200`,
   Patch B keeps the ten channels disabled (0 refusals, 0 error lines, worst
   53 µs, against 60 lines and 7,170 µs for the stock driver). See
   [fix/README.md](fix/README.md).
+- `wire/`: the UART's transmit line on a logic analyser during the same
+  sweep (2026-12-10). The UART runs 0.5% slow, 87.281 µs per character, which
+  is why the sweep's slope is not 86.8 µs. See [wire/README.md](wire/README.md).
 
 `node analyse.mjs` prints the summary table and the line-length fit;
 `node analyse.mjs wifi` the Wi-Fi runs. The run label in each file says what
