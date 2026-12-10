@@ -1,0 +1,26 @@
+Debug UART (PL011, ttyAMA10, mmio 0x107D001000) read on the Raspberry Pi 5 testbed, 2026-12-10,
+kernel 6.12.105-rt-v2+, bootloader firmware "2024/09/23 14:02:56, version 26826259 (release) (embedded)".
+Registers read with `busybox devmem <addr> 32` (read-only; CONFIG_STRICT_DEVMEM is off on this kernel).
+
+What the kernel is told
+  /proc/device-tree/clocks/clk-uart/clock-frequency     44236800
+  /sys/kernel/debug/clk/clk_summary                     uart-clock  44236800 Hz  (consumer 107d001000.serial)
+
+What the clock is
+  vcgencmd measure_clock uart                           frequency(0)=44000244
+  wire captures at six rates (wire-summary.txt)         43.997 - 44.001 MHz
+
+Registers at the boot rate, 115200
+  FR    0x018 = 0x00000090   TX FIFO empty, RX FIFO empty
+  IBRD  0x024 = 0x00000018   24
+  FBRD  0x028 = 0x00000000   0
+  LCR_H 0x02C = 0x00000070   8 data bits, FIFOs on, no parity, 1 stop bit
+  CR    0x030 = 0x00000F01   UART, TX and RX enabled; RTS and DTR set
+  PeriphID 0xFE0-0xFEC read as 0
+
+Divider after `stty -F /dev/ttyAMA10 <rate>` (then set back to 115200)
+  rate        IBRD  FBRD   divider        kernel's rate (44236800 / 16 / divider)
+  1000000     2     49     2 + 49/64      999,702
+  2000000     1     24     1 + 24/64      2,010,764
+  921600      3     0      3              921,600
+  115200      24    0      24             115,200

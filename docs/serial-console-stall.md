@@ -263,12 +263,16 @@ little to matter here.)
 Where would 0.5% come from? The bootloader tells the kernel, through the
 device tree, that the UART's clock runs at 44,236,800 Hz. That is exactly
 384 × 115200, so the kernel sets the divider to 24 (with 16× oversampling)
-and believes it is sending 115200 baud. But 384 times the measured rate is
-44.00 MHz. The clock really feeding the UART looks like 44 MHz, not
-44.2368 MHz. I haven't read the clock or the divider registers directly,
-but six console rates with six different dividers all point to the same
-44.000 MHz (section 6c). Serial links tolerate a few percent, so
-nobody notices 0.5%. You only see it if you time the console.
+and believes it is sending 115200 baud. The registers agree: read through
+`/dev/mem`, the PL011's IBRD is 24 and its FBRD is 0. But 384 times the
+measured rate is 44.00 MHz, and the firmware's own clock counter
+(`vcgencmd measure_clock uart`) reads 44,000,244 Hz. So the clock really
+feeding the UART is 44 MHz, and the device tree overstates it by 0.54%.
+Six console rates with six different dividers all point to the same
+44.000 MHz (section 6c). Serial links tolerate a few percent, so nobody
+notices 0.5%. You only see it if you time the console. (This is bootloader
+firmware dated 2024-09-23. I haven't checked whether a newer one fixes the
+value.)
 
 The rest of the gap, 87.28 against the sweep's 87.4, is the medians. A
 median is the stall minus how far into it the thread's deadline fell,
@@ -307,7 +311,9 @@ baud, a 42-character line holds the CPU for about one of the probe's
 200 µs periods, and two of the 50 fell between its deadlines.
 
 The divider explains the clock error. The kernel divides what it believes
-is a 44,236,800 Hz clock. At the four standard rates the divider is a whole
+is a 44,236,800 Hz clock, and the registers hold exactly the divider it
+computes (IBRD 2 and FBRD 49 at 1,000,000; 1 and 24 at 2,000,000). At the
+four standard rates the divider is a whole
 number, and all four run about 0.535% slow: one 44.000 MHz clock (the six rates
 give 43.997–44.001 MHz once the analyser is put on the Pi's time, which
 the printk timestamps in each capture allow). At 1,000,000 the divider's

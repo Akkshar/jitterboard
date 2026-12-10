@@ -23,6 +23,8 @@ and the rate was checked before and after every run.
   the rate on the wire in the Pi's time, and the UART clock that implies.
 - `baud_stall.py` -> `stall-summary.txt`: each rate's worst wake-ups against the
   wire time of their lines.
+- `registers.txt`: the PL011's divider registers at four rates, the clock the device
+  tree gives the kernel, and the firmware's own measurement of that clock (44,000,244 Hz).
 - `raw/`: the VCDs, kept locally (git-ignored).
 
 Result: every rate implies a 44.000 MHz UART clock (43.997-44.001), not the
