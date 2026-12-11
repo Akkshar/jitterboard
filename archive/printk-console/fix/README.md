@@ -84,8 +84,8 @@ which this version leaves alone. The patches here carry no `Signed-off-by:`.
 That line is the submitter's own certification
 ([DCO](https://developercertificate.org/)) and is added when the patches are
 sent: both are in
-[raspberrypi/linux#7824](https://github.com/raspberrypi/linux/pull/7824)
-against `rpi-6.18.y`, signed off.
+[raspberrypi/linux#7824](https://github.com/raspberrypi/linux/pull/7824),
+signed off, and were merged into `rpi-6.18.y` on 2026-12-11.
 
 How the channels come back, from a fresh driver load with brcmfmac's TRACE
 messages in the kernel log: disabled after `modprobe`; all ten enabled

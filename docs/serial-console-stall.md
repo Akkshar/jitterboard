@@ -271,8 +271,11 @@ feeding the UART is 44 MHz, and the device tree overstates it by 0.54%.
 Six console rates with six different dividers all point to the same
 44.000 MHz (section 6c). Serial links tolerate a few percent, so nobody
 notices 0.5%. You only see it if you time the console. (This is bootloader
-firmware dated 2024-09-23. I haven't checked whether a newer one fixes the
-value.)
+firmware dated 2024-09-23. Raspberry Pi
+[replied](https://github.com/raspberrypi/rpi-eeprom/issues/936#issuecomment-7615976953)
+that a rounding issue set a 44 MHz clock instead of the 44.2368 MHz it
+reports, fixed on 2026-10-19 and expected in the 2026-12-02 release. I haven't
+tested a newer bootloader: this Pi keeps its own until a study that uses it ends.)
 
 The rest of the gap, 87.28 against the sweep's 87.4, is the medians. A
 median is the stall minus how far into it the thread's deadline fell,
@@ -451,6 +454,6 @@ Both apply unchanged to `rpi-6.18.y`, the current Raspberry Pi branch, and
 patch B applies to mainline with one identifier changed. I've [posted the
 cause and the patch on the issue](https://github.com/raspberrypi/linux/issues/6049#issuecomment-7390548335),
 with two corrections to my first comment. The revised series, with patch A
-as an optional second commit, is
+as an optional second commit, was merged into `rpi-6.18.y` on 2026-12-11 as
 [raspberrypi/linux#7824](https://github.com/raspberrypi/linux/pull/7824),
-against `rpi-6.18.y`.
+both commits.
